@@ -1,0 +1,76 @@
+:root { color-scheme: dark; }
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  margin: 0;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background: #090d16;
+  color: #f8fafc;
+  overflow-x: hidden;
+}
+.font-pixel { font-family: 'Press Start 2P', monospace; }
+.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.arena-wrapper {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: 68vh;
+  min-height: 320px;
+  background: #0f172a;
+  border-radius: 1rem;
+  overflow: hidden;
+  border: 2px solid rgba(148, 163, 184, 0.25);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 0 40px rgba(0, 0, 0, 0.5);
+}
+#arenaCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.sprite-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.fighter-sprite {
+  position: absolute;
+  transform-origin: center bottom;
+  pointer-events: none;
+  will-change: transform, left, top, filter, opacity;
+  transition: filter 0.06s linear;
+}
+.fighter-sprite img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 6px 4px rgba(0,0,0,0.65));
+}
+.fighter-sprite.hit-flash img {
+  filter: brightness(3.2) contrast(1.4) drop-shadow(0 0 10px #ffffff);
+}
+.fighter-sprite.ult-glow img {
+  filter: drop-shadow(0 0 14px #facc15) drop-shadow(0 0 24px #f97316);
+}
+.fighter-sprite.iframe-fade { opacity: 0.5; }
+.fighter-sprite.stealth-fade { opacity: 0.36; }
+.hp-bar-fill { transition: width 0.14s ease-out; }
+.ult-bar-fill { transition: width 0.18s ease-out; }
+@keyframes pulseUlt {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.7); }
+  50% { box-shadow: 0 0 18px 4px rgba(250, 204, 21, 0.9); }
+}
+.ult-ready { animation: pulseUlt 1s infinite; }
+.roster-card { transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease; }
+.roster-card:hover { transform: translateY(-2px); }
+.touch-btn:active { transform: scale(0.92); }

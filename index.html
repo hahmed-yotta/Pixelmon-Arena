@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Poké-Arena: Pixel Clash — Elemental Chemistry Battler</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="w-full border-b border-slate-800/90 bg-slate-950/90 backdrop-blur px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 sticky top-0 z-30">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-rose-500 via-amber-500 to-yellow-400 flex items-center justify-center shadow-lg shrink-0">
+        <span class="text-sm font-black text-slate-950">⚡</span>
+      </div>
+      <div class="truncate">
+        <h1 class="font-pixel text-[11px] sm:text-xs tracking-wide text-white truncate">POKÉ-ARENA: PIXEL CLASH</h1>
+        <p class="text-[11px] text-slate-400 truncate">24 Fighters • 6 Interactive Biomes • Weather Alchemy • Mega &amp; G-Max</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap justify-end">
+      <button id="btnMainMenu" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600/90 hover:bg-indigo-500 text-white border border-indigo-400/60 shadow">🏠 Main Menu</button>
+      <button id="btnPause" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">⏸ Pause</button>
+      <button id="btnControls" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40">🎮 Controls</button>
+      <button id="btnGuide" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40">⚗️ Reactions</button>
+      <button id="btnSettings" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">⚙️</button>
+      <button id="btnSpriteMode" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-950/80 hover:bg-indigo-900 text-indigo-200 border border-indigo-500/40 hidden md:inline-flex">Sprites: PMD 8-Dir</button>
+      <button id="btnMute" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700" aria-label="Toggle Sound">🔊 SFX</button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-5 py-3 sm:py-4 flex flex-col gap-3">
+
+    <!-- SCREEN 1: SETUP / ROSTER SELECT -->
+    <section id="setupScreen" class="flex flex-col gap-4">
+      <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap mb-1.5">
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2.5 py-0.5 rounded-full">Interactive Terrain • Weather Alchemy • Mega &amp; G-Max</span>
+            <span id="careerStatsBadge" class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">🏆 Wins: 0 • Streak: 0</span>
+          </div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-white">Build Your Squad &amp; Master the Arena</h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Ignite grass, cool magma into obsidian cover, trigger Weather Alchemy mutations, and practice on Wobbuffet in Dummy Lab.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800">
+            <button id="mode1v1" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white">1v1</button>
+            <button id="mode3v3" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white">3v3</button>
+            <button id="mode6v6" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white">6v6</button>
+            <button id="modeGauntlet" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-amber-300 hover:text-amber-200" title="4-Round Champion Boss Tower">🏆 Gauntlet</button>
+            <button id="modeTraining" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-cyan-300 hover:text-cyan-200" title="No Cooldowns + Toggleable Mega/G-Max Dummy Mode">🎯 Dummy</button>
+          </div>
+          <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800">
+            <button id="diffCasual" class="px-2 py-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white">Casual</button>
+            <button id="diffRival" class="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 text-white">Rival</button>
+            <button id="diffAce" class="px-2 py-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white">Ace</button>
+            <button id="diffChampion" class="px-2 py-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white">Champ</button>
+          </div>
+          <button id="btnStartBattle" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-black bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:brightness-110 text-slate-950 shadow-lg shadow-orange-500/25">
+            START BATTLE ▶
+          </button>
+        </div>
+      </div>
+
+      <!-- 6 Interactive Biomes (3x2 Grid) -->
+      <div class="flex items-center justify-between -mb-2">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Select Arena Biome</span>
+        <button id="btnRandomArena" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">🎲 Random Arena</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        <button data-arena="verdant_plains" class="arena-select-btn text-left p-3 rounded-xl border-2 border-emerald-500 bg-emerald-950/35 hover:bg-emerald-950/55 transition">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-extrabold text-sm text-white">🌿 Verdant Plains</span>
+            <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">Forest</span>
+          </div>
+          <p class="text-[11px] text-slate-300 mt-1">Mossy battle ring, wooden bridges, tall grass stealth &amp; Beehive trees.</p>
+        </button>
+        <button data-arena="obsidian_gorge" class="arena-select-btn text-left p-3 rounded-xl border-2 border-slate-800 bg-slate-900/75 hover:bg-slate-800/80 transition">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-extrabold text-sm text-white">🌋 Obsidian Gorge</span>
+            <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300">Volcano</span>
+          </div>
+          <p class="text-[11px] text-slate-300 mt-1">Basalt caldera, obsidian arch bridges, magma vents &amp; cliff rockslides.</p>
+        </button>
+        <button data-arena="glacial_cavern" class="arena-select-btn text-left p-3 rounded-xl border-2 border-slate-800 bg-cyan-950/30 hover:bg-cyan-950/50 transition">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-extrabold text-sm text-white">❄️ Glacial Cavern</span>
+            <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300">Glacier</span>
+          </div>
+          <p class="text-[11px] text-slate-300 mt-1">Frozen lake, snow walkways &amp; 6 symmetric beam-reflecting Crystal Pillars!</p>
+        </button>
+        <button data-arena="sunscorched_dunes" class="arena-select-btn text-left p-3 rounded-xl border-2 border-slate-800 bg-amber-950/30 hover:bg-amber-950/50 transition">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-extrabold text-sm text-white">🏜️ Sunscorched Dunes</span>
+            <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">Desert</span>
+          </div>
+          <p class="text-[11px] text-slate-300 mt-1">Sun-carved courtyard, palm oasis, sandstone obelisks &amp; quicksand basins.</p>
+        </button>
+        <button data-arena="haunted_manor" class="arena-select-btn text-left p-3 rounded-xl border-2 border-slate-800 bg-purple-950/35 hover:bg-purple-950/55 transition">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-extrabold text-sm text-white">👻 Haunted Manor</span>
+            <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-purple-500/25 text-purple-300">Ghost Buff</span>
+          </div>
+          <p class="text-[11px] text-slate-300 mt-1">Moonlit gothic ballroom! Ghost types gain +1.2s phase hiding &amp; -25% CDs.</p>
+        </button>
+        <button data-arena="volt_spire" class="arena-select-btn text-left p-3 rounded-xl border-2 border-slate-800 bg-yellow-950/25 hover:bg-yellow-950/45 transition">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-extrabold text-sm text-white">⚡ Volt Spire</span>
+            <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-yellow-500/25 text-yellow-300">Electric Buff</span>
+          </div>
+          <p class="text-[11px] text-slate-300 mt-1">High-tech power plant &amp; 6 Tesla coils! Electric types gain +18% SPD &amp; +25% range.</p>
+        </button>
+      </div>
+
+      <!-- Team Selection Summary -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="rounded-xl bg-slate-900/80 border border-indigo-500/40 p-3 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-400">Your Team (<span id="playerTeamCount">1/1</span>)</div>
+            <div id="playerTeamChips" class="flex flex-wrap gap-1.5 mt-1.5"></div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+            <button id="btnEvoMode" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700" title="Start as Stage 1 & Evolve mid-battle!">🧬 Evo: OFF</button>
+            <button id="btnShinyToggle" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700" title="Toggle Shiny Team (or Shift+Click any fighter)">✨ Shiny: OFF</button>
+            <button id="btnRandomTeam" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">🎲 Random</button>
+          </div>
+        </div>
+        <div class="rounded-xl bg-slate-900/80 border border-rose-500/40 p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-rose-400">Rival Team (<span id="enemyTeamCount">1/1</span>)</div>
+              <select id="rivalTrainerSelect" class="text-[11px] font-bold bg-slate-950 text-rose-200 border border-rose-500/40 rounded-md px-1.5 py-0.5 focus:outline-none">
+                <option value="auto">Trainer: Auto-Match</option>
+                <option value="blue">Rival: Blue</option>
+                <option value="cynthia">Rival: Cynthia</option>
+                <option value="red">Rival: Red</option>
+                <option value="silver">Rival: Silver</option>
+                <option value="giovanni">Rival: Giovanni</option>
+                <option value="ash">Rival: Ash</option>
+                <option value="gold">Rival: Gold</option>
+                <option value="zinnia">Rival: Zinnia</option>
+              </select>
+            </div>
+            <div id="enemyTeamChips" class="flex flex-wrap gap-1.5 mt-1.5"></div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnMirrorMatch" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700" title="Copy Your Team to Rival for a Mirror Match">🪞 Mirror</button>
+            <button id="btnSwapRival" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">🔄 Shuffle</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Saved Squad Slots & Roster Search/Type Filter -->
+      <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2.5 flex flex-col gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Saved Squads:</span>
+            <button data-slot="1" class="squad-load-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Slot 1</button>
+            <button data-slot="2" class="squad-load-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Slot 2</button>
+            <button data-slot="3" class="squad-load-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Slot 3</button>
+            <button id="btnSaveSquad" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-indigo-600/80 hover:bg-indigo-500 text-white border border-indigo-400/50" title="Save current squad & trainer to active slot">💾 Save</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input id="rosterSearch" type="text" placeholder="🔍 Search Pokémon, move, role..." class="w-48 sm:w-60 px-2.5 py-1 rounded-lg text-xs bg-slate-950 text-white border border-slate-700 focus:border-amber-400 focus:outline-none" />
+            <button id="btnClearSearch" class="hidden px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-300 hover:text-white">✕</button>
+          </div>
+        </div>
+        <div id="rosterTypeFilters" class="flex flex-wrap items-center gap-1"></div>
+      </div>
+
+      <!-- Trainer Selection (Phase 8: Team Buffs & Ace Synergies) -->
+      <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Select Trainer Buff &amp; Ace Synergy</div>
+          <span id="trainerSummaryBadge" class="text-[11px] text-slate-300 truncate"></span>
+        </div>
+        <div id="trainerGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2"></div>
+      </div>
+
+      <!-- Roster Grid -->
+      <div id="rosterGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+    </section>
+
+    <!-- SCREEN 2: LIVE BATTLE ARENA -->
+    <section id="battleScreen" class="hidden flex-col gap-2.5">
+      <!-- Top HUD -->
+      <div class="grid grid-cols-2 gap-2.5 sm:gap-4">
+        <!-- Player HUD -->
+        <div class="rounded-xl bg-slate-900/95 border border-indigo-500/40 p-2.5 sm:p-3 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <img id="hudPlayerIcon" src="" alt="" class="w-9 h-9 pixelated rounded-lg bg-slate-800 p-0.5 border border-indigo-400/40 shrink-0" />
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span id="hudPlayerName" class="font-extrabold text-xs sm:text-sm text-white truncate">Sceptile</span>
+                  <span id="hudPlayerType" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">GRASS</span>
+                  <span id="hudPlayerStatus" class="flex items-center gap-1"></span>
+                </div>
+                <div id="hudPlayerTeamDots" class="flex items-center gap-1 mt-0.5"></div>
+              </div>
+            </div>
+            <span id="hudPlayerHpText" class="font-pixel text-[10px] text-emerald-400 shrink-0">115/115</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden border border-slate-700">
+            <div id="hudPlayerHpBar" class="hp-bar-fill h-full bg-gradient-to-r from-emerald-500 to-lime-400" style="width:100%"></div>
+          </div>
+          <div class="w-full h-1 rounded-full bg-slate-800 overflow-hidden" title="Stun Gauge: when full, the next hit stuns for 2s"><div id="hudPlayerStunBar" class="h-full bg-gradient-to-r from-yellow-300 to-amber-500" style="width:0%"></div></div>
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] font-bold text-amber-400 shrink-0">ULT</span>
+            <div class="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+              <div id="hudPlayerUltBar" class="ult-bar-fill h-full bg-gradient-to-r from-amber-500 to-yellow-300" style="width:0%"></div>
+            </div>
+            <span id="hudPlayerUltText" class="text-[10px] font-bold text-amber-300 w-8 text-right">0%</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] font-bold text-fuchsia-400 shrink-0">MEGA</span>
+            <div class="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+              <div id="hudPlayerMegaBar" class="ult-bar-fill h-full bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-amber-300" style="width:0%"></div>
+            </div>
+            <span id="hudPlayerMegaText" class="text-[10px] font-bold text-fuchsia-300 w-8 text-right">0%</span>
+          </div>
+        </div>
+
+        <!-- Rival HUD -->
+        <div class="rounded-xl bg-slate-900/95 border border-rose-500/40 p-2.5 sm:p-3 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span id="hudEnemyHpText" class="font-pixel text-[10px] text-rose-400 shrink-0">110/110</span>
+            <div class="flex items-center gap-2 min-w-0">
+              <div class="min-w-0 text-right">
+                <div class="flex items-center justify-end gap-1.5 flex-wrap">
+                  <span id="hudEnemyStatus" class="flex items-center gap-1"></span>
+                  <span id="hudEnemyType" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300">GHOST</span>
+                  <span id="hudEnemyName" class="font-extrabold text-xs sm:text-sm text-white truncate">Gengar</span>
+                </div>
+                <div id="hudEnemyTeamDots" class="flex items-center justify-end gap-1 mt-0.5"></div>
+              </div>
+              <img id="hudEnemyIcon" src="" alt="" class="w-9 h-9 pixelated rounded-lg bg-slate-800 p-0.5 border border-rose-400/40 shrink-0" />
+            </div>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden border border-slate-700">
+            <div id="hudEnemyHpBar" class="hp-bar-fill h-full bg-gradient-to-r from-rose-500 to-orange-400 ml-auto" style="width:100%"></div>
+          </div>
+          <div class="w-full h-1 rounded-full bg-slate-800 overflow-hidden" title="Stun Gauge: when full, the next hit stuns for 2s"><div id="hudEnemyStunBar" class="h-full bg-gradient-to-r from-yellow-300 to-amber-500 ml-auto" style="width:0%"></div></div>
+          <div class="flex items-center gap-2">
+            <span id="hudEnemyUltText" class="text-[10px] font-bold text-amber-300 w-8">0%</span>
+            <div class="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+              <div id="hudEnemyUltBar" class="ult-bar-fill h-full bg-gradient-to-r from-orange-500 to-yellow-300 ml-auto" style="width:0%"></div>
+            </div>
+            <span class="text-[10px] font-bold text-amber-400 shrink-0">ULT</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="hudEnemyMegaText" class="text-[10px] font-bold text-fuchsia-300 w-8">0%</span>
+            <div class="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+              <div id="hudEnemyMegaBar" class="ult-bar-fill h-full bg-gradient-to-r from-amber-300 via-fuchsia-500 to-cyan-400 ml-auto" style="width:0%"></div>
+            </div>
+            <span class="text-[10px] font-bold text-fuchsia-400 shrink-0">MEGA</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Canvas Arena Container -->
+      <div id="arenaWrapper" class="arena-wrapper">
+        <canvas id="arenaCanvas"></canvas>
+        <div id="spriteLayer" class="sprite-layer">
+          <div id="playerSpriteEl" class="fighter-sprite">
+            <img id="playerSpriteImg" alt="Player Pokémon" />
+          </div>
+          <div id="enemySpriteEl" class="fighter-sprite">
+            <img id="enemySpriteImg" alt="Rival Pokémon" />
+          </div>
+        </div>
+
+        <!-- Top-Center Match Timer, Gauntlet & Clutch Overdrive HUD -->
+        <div class="absolute top-2 left-1/2 -translate-x-1/2 flex items-center gap-2 pointer-events-none z-20">
+          <span id="hudGauntletBadge" class="hidden px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/70 text-[10px] font-black text-amber-300 shadow-lg">🏆 GAUNTLET 1/4</span>
+          <div class="px-3 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/90 shadow-lg flex items-center gap-1.5">
+            <span class="text-[10px] text-slate-400 font-bold">⏱</span>
+            <span id="hudMatchTimer" class="font-mono font-black text-base text-white">2:00</span>
+          </div>
+          <span id="hudClutchBadge" class="hidden px-2.5 py-1 rounded-full bg-rose-500/25 border border-rose-400/80 text-[10px] font-black text-rose-200 animate-pulse shadow-lg">🔥 CLUTCH +20%</span>
+        </div>
+
+        <!-- Dynamic Rival Trainer Callout Toast (Phase 7) -->
+        <div id="rivalCalloutBox" class="hidden absolute top-2 right-2 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/90 border border-rose-500/60 shadow-xl pointer-events-none z-20 max-w-xs">
+          <img id="rivalCalloutImg" src="" alt="Rival" class="w-9 h-9 pixelated object-contain shrink-0" />
+          <div class="min-w-0">
+            <div id="rivalCalloutName" class="text-[10px] font-black uppercase tracking-wider text-rose-400 truncate">RIVAL BLUE</div>
+            <div id="rivalCalloutText" class="text-[11px] text-slate-100 font-semibold leading-tight"></div>
+          </div>
+        </div>
+
+        <!-- FPS Counter (Settings Toggle) -->
+        <div id="fpsCounter" class="hidden absolute top-2 left-2 px-2 py-0.5 rounded-md bg-slate-950/80 border border-slate-700 text-[10px] font-mono font-bold text-emerald-300 pointer-events-none z-20">60 FPS</div>
+
+        <!-- Dummy Lab Live Combat Telemetry Pill -->
+        <div id="dummyTelemetry" class="hidden absolute top-11 left-2 px-2.5 py-1.5 rounded-xl bg-slate-950/88 border border-cyan-400/50 text-[10px] font-mono text-cyan-100 pointer-events-none z-20 space-y-0.5 shadow-lg">
+          <div>LAST: <span id="telLastHit" class="text-amber-300 font-bold">0</span> • COMBO: <span id="telComboDmg" class="text-emerald-300 font-bold">0</span></div>
+          <div>DPS: <span id="telDps" class="text-sky-300 font-bold">0</span> • BLOCKS: <span id="telBlocks" class="text-fuchsia-300 font-bold">0</span></div>
+          <div>HITS: <span id="telHits" class="text-orange-300 font-bold">0</span> • RIVAL STUN: <span id="telStun" class="text-yellow-300 font-bold">0</span>%</div>
+        </div>
+
+        <!-- Fighting-Game Input History Tape (Dummy Lab Toggle) -->
+        <div id="inputTapeBox" class="hidden absolute top-28 left-2 w-24 px-2 py-1.5 rounded-xl bg-slate-950/80 border border-slate-700/80 text-[10px] font-mono text-slate-200 pointer-events-none z-20 space-y-0.5"></div>
+
+        <!-- Dummy Test Mode Control Bar (Wobbuffet Punching Bag + Pro SF6/Smash Tools) -->
+        <div id="trainingBar" class="hidden absolute bottom-2 left-2 right-2 flex flex-wrap items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-950/92 border border-cyan-400/60 shadow-xl z-20">
+          <span class="text-[10px] font-black uppercase tracking-wider text-cyan-300 mr-0.5">🎯 LAB</span>
+          <button id="btnTrainDummyMode" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-indigo-600/85 hover:bg-indigo-500 text-white">🥊 Wobbuffet: Passive</button>
+          <button id="btnTrainToggleMega" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-fuchsia-600/80 hover:bg-fuchsia-500 text-white">🧬 Mega [M]: OFF</button>
+          <button id="btnTrainEvolve" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-600/80 hover:bg-emerald-500 text-white">✨ Evolve</button>
+          <button id="btnTrainWeather" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-amber-600/80 hover:bg-amber-500 text-white">🌦️ Weather</button>
+          <button id="btnTrainHitbox" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-600">🟥 Hitbox [H]</button>
+          <button id="btnTrainTape" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-600">⌨️ Tape</button>
+          <button id="btnTrainSave" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-600" title="Save Positions & Weather [F5]">💾 Save</button>
+          <button id="btnTrainLoad" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-600" title="Load Saved Lab State [F6]">📥 Load</button>
+          <button id="btnTrainSwap" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-amber-200 border border-slate-600">🔀 Swap</button>
+          <button id="btnTrainRivalMega" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-rose-600/70 hover:bg-rose-500 text-white">⚡ Rival Mega</button>
+          <button id="btnTrainReset" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-600">🔄 Reset</button>
+        </div>
+
+        <!-- Center Banner -->
+        <div id="arenaBanner" class="hidden absolute inset-0 flex items-center justify-center pointer-events-none z-20">
+          <div id="arenaBannerText" class="font-pixel text-lg sm:text-3xl text-amber-300 drop-shadow-[0_4px_12px_rgba(0,0,0,0.95)] px-6 py-3 rounded-2xl bg-slate-950/75 border border-amber-400/40 text-center"></div>
+        </div>
+
+        <!-- Pre-Battle Dual VS Trainer Synergy Splash -->
+        <div id="trainerIntroSplash" class="hidden absolute inset-x-0 bottom-5 flex items-center justify-center pointer-events-none z-20 px-4">
+          <div class="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-slate-950/92 border-2 border-amber-400/70 shadow-2xl max-w-2xl">
+            <img id="introTrainerImg" src="" alt="Trainer" class="w-14 h-14 pixelated object-contain shrink-0 drop-shadow-[0_0_8px_rgba(250,204,21,0.6)]" />
+            <div class="min-w-0">
+              <div id="introTrainerTitle" class="font-pixel text-[10px] text-amber-300 truncate">ASH — WORLD MONARCH</div>
+              <div id="introTeamBuff" class="text-[11px] text-slate-200 font-semibold mt-0.5 truncate">Team Buff</div>
+              <div id="introAceBuff" class="text-[10px] text-fuchsia-300 font-bold mt-0.5 truncate"></div>
+            </div>
+            <img id="introAceImg" src="" alt="Partner" class="w-11 h-11 rounded-lg border border-fuchsia-400/60 bg-slate-900 pixelated shrink-0 hidden sm:block" />
+            <div class="font-pixel text-xs text-rose-400 px-1 shrink-0">VS</div>
+            <div class="min-w-0 text-right">
+              <div id="introRivalTitle" class="font-pixel text-[10px] text-rose-300 truncate">BLUE — KANTO TACTICIAN</div>
+              <div id="introRivalBuff" class="text-[11px] text-slate-300 font-semibold mt-0.5 truncate">Rival Buff</div>
+            </div>
+            <img id="introRivalImg" src="" alt="Rival Trainer" class="w-14 h-14 pixelated object-contain shrink-0 drop-shadow-[0_0_8px_rgba(244,63,94,0.6)]" />
+          </div>
+        </div>
+
+        <!-- Pause / Result Overlay -->
+        <div id="battleOverlay" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm z-30 flex items-center justify-center p-4">
+          <div class="max-w-md w-full rounded-2xl bg-slate-900 border border-slate-700 p-5 text-center shadow-2xl">
+            <div id="overlayBadge" class="text-xs font-bold uppercase tracking-widest text-amber-400 mb-1">MATCH COMPLETE</div>
+            <div class="flex items-center justify-center gap-3 mb-2">
+              <h3 id="overlayTitle" class="font-pixel text-lg sm:text-xl text-white">VICTORY!</h3>
+              <span id="overlayGrade" class="hidden font-pixel text-xl px-2.5 py-1 rounded-xl bg-amber-400/20 border border-amber-400 text-amber-300">S</span>
+            </div>
+            <div id="overlayMvpRow" class="hidden flex items-center justify-center gap-3 p-2.5 mb-3 rounded-xl bg-slate-950/80 border border-indigo-500/40 text-left">
+              <img id="overlayMvpImg" src="" alt="MVP" class="w-12 h-12 rounded-lg border border-amber-400/60 bg-slate-900 pixelated shrink-0" />
+              <div class="min-w-0">
+                <div class="text-[10px] font-bold uppercase text-amber-400">🏆 Match MVP</div>
+                <div id="overlayMvpName" class="font-extrabold text-sm text-white truncate">Charizard</div>
+                <div id="overlayMvpSub" class="text-[11px] text-slate-400 truncate">0 Damage • 0 KOs</div>
+              </div>
+            </div>
+            <p id="overlayStats" class="text-xs text-slate-300 mb-2">Damage Dealt: 0 • Reactions: 0</p>
+            <div id="overlayStatsGrid" class="hidden grid grid-cols-3 gap-1.5 text-[11px] mb-4"></div>
+            <div class="flex flex-col sm:flex-row gap-2 justify-center">
+              <button id="btnResumeOrRematch" class="px-4 py-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 hover:brightness-110">REMATCH</button>
+              <button id="btnRestartMatch" class="hidden px-4 py-2.5 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white border border-sky-400/60">🔄 RESTART</button>
+              <button id="btnBackToRoster" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700">🏠 MAIN MENU</button>
+            </div>
+            <div id="overlayHotkeyHint" class="text-[10px] text-slate-400 mt-2.5">Enter: Resume/Rematch • Esc: Main Menu</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Bar & Mobile Touch Controls -->
+      <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-2.5 sm:p-3 flex flex-col lg:flex-row items-center justify-between gap-3">
+        <div class="flex items-center gap-3 w-full lg:w-auto justify-between lg:justify-start">
+          <div class="grid grid-cols-3 gap-1 w-28 shrink-0">
+            <div></div>
+            <button data-dir="up" class="touch-dir touch-btn h-8 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200">▲</button>
+            <div></div>
+            <button data-dir="left" class="touch-dir touch-btn h-8 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200">◀</button>
+            <button data-dir="down" class="touch-dir touch-btn h-8 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200">▼</button>
+            <button data-dir="right" class="touch-dir touch-btn h-8 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200">▶</button>
+          </div>
+          <div class="text-[11px] text-slate-400 leading-relaxed hidden sm:block">
+            <div><strong class="text-slate-200">WASD / Mouse Aim</strong> • <strong class="text-slate-200">J (Hold=Heavy / Dash=Strike)</strong> • <strong class="text-slate-200">K (Hold=Emp / ↓→+K Beam)</strong> • <strong class="text-cyan-300">F</strong> Guard</div>
+            <div><strong class="text-slate-200">Shift</strong> Dash • <strong class="text-slate-200">Space</strong> Ult/Fusion • <strong class="text-sky-300">R</strong> Quick Assist • <strong class="text-slate-200">Q / 1-6</strong> Snap-Tag</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-4 sm:flex items-center gap-1.5 sm:gap-2 w-full lg:w-auto">
+          <button id="btnMove1" class="touch-btn relative overflow-hidden px-2.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400/50 text-left min-w-[74px] sm:min-w-[110px]">
+            <div class="text-[9px] font-bold uppercase opacity-80">[J] Primary</div>
+            <div id="lblMove1" class="text-xs font-extrabold truncate">Leaf Blade</div>
+            <div id="cdMove1" class="absolute inset-0 bg-slate-950/75 hidden items-center justify-center font-pixel text-[10px]"></div>
+          </button>
+          <button id="btnMove2" class="touch-btn relative overflow-hidden px-2.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white border border-purple-400/50 text-left min-w-[74px] sm:min-w-[110px]">
+            <div class="text-[9px] font-bold uppercase opacity-80">[K] Special</div>
+            <div id="lblMove2" class="text-xs font-extrabold truncate">Energy Ball</div>
+            <div id="cdMove2" class="absolute inset-0 bg-slate-950/75 hidden items-center justify-center font-pixel text-[10px]"></div>
+          </button>
+          <button id="btnGuard" class="touch-btn relative overflow-hidden px-2.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white border border-teal-400/50 text-left min-w-[68px] sm:min-w-[92px]" title="Hold [F] to Protect Guard. Time right before impact for a Perfect Block (stuns attacker 0.65s)!">
+            <div class="text-[9px] font-bold uppercase opacity-80">[F] Block</div>
+            <div id="lblGuard" class="text-xs font-extrabold truncate">Guard 🛡️</div>
+            <div id="cdGuard" class="absolute inset-0 bg-slate-950/75 hidden items-center justify-center font-pixel text-[10px]"></div>
+          </button>
+          <button id="btnDash" class="touch-btn relative overflow-hidden px-2.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white border border-cyan-400/50 text-left min-w-[68px] sm:min-w-[92px]" title="[Shift] Speed Dash with brief i-frames. Press [J] mid-dash for a Dash Strike!">
+            <div class="text-[9px] font-bold uppercase opacity-80">[Shift]</div>
+            <div class="text-xs font-extrabold truncate">Dash ⚡</div>
+            <div id="cdDash" class="absolute inset-0 bg-slate-950/75 hidden items-center justify-center font-pixel text-[10px]"></div>
+          </button>
+          <button id="btnUlt" class="touch-btn relative overflow-hidden px-2.5 py-2 rounded-xl bg-amber-500/20 text-amber-200 border border-amber-400/40 text-left min-w-[74px] sm:min-w-[112px]">
+            <div class="text-[9px] font-bold uppercase opacity-90">[Space] Ult</div>
+            <div id="lblUlt" class="text-xs font-extrabold truncate">Leaf Storm</div>
+          </button>
+          <button id="btnMega" class="touch-btn relative overflow-hidden px-2.5 py-2 rounded-xl bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/40 text-left min-w-[74px] sm:min-w-[104px] pointer-events-none">
+            <div class="text-[9px] font-bold uppercase opacity-90">Auto Mega</div>
+            <div id="lblMega" class="text-xs font-extrabold truncate">0% Ready</div>
+          </button>
+          <button id="btnAssist" class="hidden touch-btn relative overflow-hidden px-2.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white border border-sky-400/50 text-left">
+            <div class="text-[9px] font-bold uppercase opacity-80">[R] Synergy</div>
+            <div class="text-xs font-extrabold">Assist 🤝</div>
+            <div id="cdAssist" class="absolute inset-0 bg-slate-950/75 hidden items-center justify-center font-pixel text-[10px]"></div>
+          </button>
+          <button id="btnTag" class="hidden touch-btn relative overflow-hidden px-2.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-400/50 text-left col-span-4 sm:col-span-1">
+            <div class="text-[9px] font-bold uppercase opacity-80">[Q] Switch</div>
+            <div class="text-xs font-extrabold">Tag Team 🔄</div>
+            <div id="cdTag" class="absolute inset-0 bg-slate-950/75 hidden items-center justify-center font-pixel text-[10px]"></div>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Elemental Reactions Guide Modal -->
+  <div id="guideModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="max-w-xl w-full max-h-[85vh] overflow-y-auto rounded-2xl bg-slate-900 border border-slate-700 p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-pixel text-xs sm:text-sm text-amber-300">⚗️ ELEMENTAL CHEMISTRY GUIDE</h3>
+        <button id="btnCloseGuide" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200">✕ Close</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+        <div class="p-2.5 rounded-xl bg-slate-950/70 border border-orange-500/30">
+          <div class="font-bold text-orange-300">🔥 Fire + 🌿 Grass → Wildfire</div>
+          <p class="text-slate-400 mt-0.5">Spreads flames across grass tiles, inflicts Burn, then leaves Scorched Earth.</p>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-950/70 border border-sky-500/30">
+          <div class="font-bold text-sky-300">💧 Water + 🟫 Scorch → Regrow &amp; Puddle</div>
+          <p class="text-slate-400 mt-0.5">Extinguishes fire, regrows lush grass, leaves puddles &amp; applies Soaked (+35% Electric dmg).</p>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-400/30">
+          <div class="font-bold text-slate-100">🔥 Fire + 💧 Water → Steam Cloud</div>
+          <p class="text-slate-400 mt-0.5">Creates drifting steam! Hit it with ⚡ Electric for a <strong class="text-yellow-300">Thunderhead</strong> (+40% dmg + bolts) or 👻 Ghost for <strong class="text-purple-300">Haunted Fog</strong>.</p>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-950/70 border border-yellow-500/30">
+          <div class="font-bold text-yellow-300">⚡ Electric + 💧 Puddle → Electrified Water</div>
+          <p class="text-slate-400 mt-0.5">Arcs across connected puddles, shocking foes with Paralyze micro-stuns.</p>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-950/70 border border-emerald-500/30">
+          <div class="font-bold text-emerald-300">🌿 Grass + 💧 Puddle → Overgrowth</div>
+          <p class="text-slate-400 mt-0.5">Blooms Tall Grass stealth cover on demand &amp; Roots enemies in the puddle.</p>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-950/70 border border-purple-500/30">
+          <div class="font-bold text-purple-300">🔥 Fire + ☠️ Sludge Pool → Toxic Blast</div>
+          <p class="text-slate-400 mt-0.5">Detonates Gengar's toxic pool in a huge purple-orange explosion.</p>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-950/70 border border-rose-500/30">
+          <div class="font-bold text-rose-300">🌋 Magma Vent + 💧/🔥 → Obsidian / Geyser</div>
+          <p class="text-slate-400 mt-0.5">Water cools vents into new Obsidian Cover + Steam; Fire triggers Lava Geysers.</p>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-950/70 border border-indigo-500/30">
+          <div class="font-bold text-indigo-300">🪨 Destructible Rocks + 🥊/🐉/⚡</div>
+          <p class="text-slate-400 mt-0.5">Blocks projectiles (except Ghost). Smash for Shrapnel, or zap Obsidian Rocks to magnetize them!</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controls & Combat Tech Modal -->
+  <div id="controlsModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="max-w-xl w-full max-h-[85vh] overflow-y-auto rounded-2xl bg-slate-900 border border-slate-700 p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-pixel text-xs sm:text-sm text-sky-300">🎮 CONTROLS &amp; COMBAT TECH</h3>
+        <button id="btnCloseControls" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200">✕ Close</button>
+      </div>
+      <div class="flex items-center justify-between p-2.5 mb-3 rounded-xl bg-slate-950/80 border border-sky-500/30 text-xs">
+        <span class="font-bold text-slate-200">Control Preset:</span>
+        <div class="inline-flex rounded-lg bg-slate-900 p-0.5 border border-slate-700">
+          <button id="presetWasd" class="px-2.5 py-1 rounded-md font-bold bg-sky-600 text-white">WASD + J/K/F</button>
+          <button id="presetArrows" class="px-2.5 py-1 rounded-md font-bold text-slate-400 hover:text-white">Arrows + Z/X/C</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+        <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800"><strong class="text-white">Move / Aim:</strong> <span class="text-slate-300">WASD (or Arrows) + Mouse 360° Aim</span></div>
+        <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800"><strong class="text-indigo-300">Primary [J / Z / LMB]:</strong> <span class="text-slate-300">Melee Slash • Hold = Charged Heavy • Mid-Dash = Dash Strike</span></div>
+        <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800"><strong class="text-purple-300">Special [K / X / RMB]:</strong> <span class="text-slate-300">Elemental Shot • Hold = Empowered • ↓→+K = Elemental Beam</span></div>
+        <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800"><strong class="text-teal-300">Protect Guard [F / C]:</strong> <span class="text-slate-300">Hold to block • Tap right before hit = Perfect Block (stuns foe 0.65s!)</span></div>
+        <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800"><strong class="text-cyan-300">Dash [Shift]:</strong> <span class="text-slate-300">Burst evade with brief i-frames (Ground types dash over terrain!)</span></div>
+        <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800"><strong class="text-amber-300">Ultimate [Space]:</strong> <span class="text-slate-300">Signature Ultimate (or Elemental Fusion when bench is ready!)</span></div>
+        <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800"><strong class="text-sky-300">Quick Assist [R]:</strong> <span class="text-slate-300">Call benched partner for an instant combo assist</span></div>
+        <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800"><strong class="text-emerald-300">Snap-Tag [Q / 1–6]:</strong> <span class="text-slate-300">Switch fighters mid-battle • Esc/P = Pause</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings & Accessibility Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="max-w-md w-full rounded-2xl bg-slate-900 border border-slate-700 p-5 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-pixel text-xs sm:text-sm text-amber-300">⚙️ SETTINGS &amp; ACCESSIBILITY</h3>
+        <button id="btnCloseSettings" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200">✕ Close</button>
+      </div>
+      <div class="space-y-2.5 text-xs">
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
+          <span class="font-bold text-slate-200">🔊 Master SFX Volume</span>
+          <div class="flex items-center gap-2">
+            <input id="setVolume" type="range" min="0" max="100" value="100" class="w-28 accent-amber-400" />
+            <span id="setVolumeVal" class="font-mono text-amber-300 w-9 text-right">100%</span>
+          </div>
+        </div>
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
+          <span class="font-bold text-slate-200">📳 Screen Shake</span>
+          <select id="setShake" class="bg-slate-900 text-white border border-slate-700 rounded-lg px-2 py-1 font-bold">
+            <option value="full">Full</option>
+            <option value="reduced">Reduced</option>
+            <option value="off">Off</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
+          <span class="font-bold text-slate-200">🎯 Aim Reticle</span>
+          <select id="setReticle" class="bg-slate-900 text-white border border-slate-700 rounded-lg px-2 py-1 font-bold">
+            <option value="auto">Auto (On Mouse)</option>
+            <option value="always">Always On</option>
+            <option value="off">Off</option>
+          </select>
+        </div>
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer">
+          <span class="font-bold text-slate-200">💥 Floating Damage Numbers</span>
+          <input id="setDmgNums" type="checkbox" checked class="w-4 h-4 accent-amber-400" />
+        </label>
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer">
+          <span class="font-bold text-slate-200">⭕ Under-Feet Micro-HUD Arcs</span>
+          <input id="setMicroHud" type="checkbox" checked class="w-4 h-4 accent-cyan-400" />
+        </label>
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer">
+          <span class="font-bold text-slate-200">🔵🔴 Team-Tinted Projectile Rims</span>
+          <input id="setTeamRims" type="checkbox" checked class="w-4 h-4 accent-sky-400" />
+        </label>
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer">
+          <span class="font-bold text-slate-200">⏸ Auto-Pause on Tab Switch</span>
+          <input id="setAutoPause" type="checkbox" checked class="w-4 h-4 accent-emerald-400" />
+        </label>
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer">
+          <span class="font-bold text-slate-200">📈 Show FPS Counter</span>
+          <input id="setShowFps" type="checkbox" class="w-4 h-4 accent-emerald-400" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fighter Quick-Inspect Modal -->
+  <div id="inspectorModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="max-w-md w-full rounded-2xl bg-slate-900 border border-slate-700 p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2.5">
+          <img id="inspImg" src="" alt="" class="w-12 h-12 rounded-xl bg-slate-950 border border-slate-700 pixelated" />
+          <div>
+            <h3 id="inspName" class="font-extrabold text-base text-white">Charizard</h3>
+            <div id="inspSub" class="text-[11px] text-slate-400">FIRE • Aerial Striker</div>
+          </div>
+        </div>
+        <button id="btnCloseInspector" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200">✕ Close</button>
+      </div>
+      <div id="inspBody" class="space-y-2 text-xs text-slate-200"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-xs font-semibold text-white shadow-xl"></div>
+
+  <script src="js/pmd-manifest.js"></script>
+  <script src="js/pmd-mega-manifest.js"></script>
+  <script src="js/pmd-evo-manifest.js"></script>
+  <script src="js/pmd-mega-sheets-override.js"></script>
+  <script src="js/pmd-shiny-manifest.js"></script>
+  <script src="js/tilesets.js"></script>
+  <script src="js/vfx.js"></script>
+  <script src="js/items.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/arena.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/cataclysm.js"></script>
+  <script src="js/combat.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

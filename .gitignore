@@ -1,0 +1,9 @@
+# OS & Editor junk
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.log
+*.tmp
+
+# Local machine tooling (Ollama / Hermes MCP scripts)
+tools/

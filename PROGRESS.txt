@@ -1,0 +1,75 @@
+# POKE-ARENA: PIXEL CLASH — COMPACT PROGRESS SNAPSHOT
+Updated: 2026-12-22 | Workspace: c:\Users\hasan_ilivu88\Downloads\Pokemon Game
+
+## 1. ENVIRONMENT & HARD CONSTRAINTS
+- Pure HTML/CSS/JS running directly via `file://` (NO bundler, NO ES modules, NO `crossOrigin='anonymous'` on local `assets/`).
+- OS: Windows PowerShell 5.1 (no `&&`/`||`, no `node` in PATH).
+- Script load order in `index.html`:
+  pmd-manifest.js -> pmd-mega-manifest.js -> pmd-evo-manifest.js -> pmd-mega-sheets-override.js -> pmd-shiny-manifest.js -> tilesets.js -> vfx.js -> items.js -> sprites.js -> data.js -> audio.js -> state.js -> arena.js -> ui.js -> cataclysm.js -> combat.js -> ai.js -> engine.js -> renderer.js -> main.js
+
+## 2. FILE MAP
+- index.html / styles.css: Setup screen, Battle HUD, Action Bar (+[F] Guard), Dummy Lab bar, Controls/Settings/Reactions/Inspector modals.
+- js/state.js: Grid (88x52 tiles = 2816x1664px), global `state` (settings, career, dummyTelemetry, weather, squads), DOM `els`.
+- js/data.js: 24 playable fighters, type chart (16 types), 8 Trainers + Ace synergies, Gauntlet ladder, 12 Elemental Fusions, Weather Alchemy table.
+- js/pmd-*.js + js/sprites.js: 8-dir PMDCollab sheets for 24 fighters, 31 pre-evos, Wobbuffet (#202 dummy), official Mega/Deoxys sheets + pixel-edited Mega/G-Max overrides, Shiny manifests.
+- js/arena.js: 6 biome generators (Verdant Plains, Obsidian Gorge, Glacial Cavern, Sunscorched Dunes, Haunted Manor, Volt Spire), elevation/cliffs, destructible cover, terrain reactions, ambient wild Pokemon & sideline trainers.
+- js/combat.js: 3-bucket damage formula (1.45x HP pools), melee hit-stagger (`hitStun`), Protect Guard (`F`, 0.18s Just-Guard -> 0.65s attacker stun, 0.85s `guardCd`), 7 Signature Ultimate archetypes, QCF Elemental Beams + Beam Clash, Regigigas Slow Start awakening (<30% HP or 5 Perfect Blocks), Auto-Mega at 100%, Career Stats.
+- js/cataclysm.js: Arena-wide weather cataclysm ultimates with ground telegraphs.
+- js/ai.js: 4-tier tactical AI (Casual/Rival/Ace/Champion) + Rival Trainer callouts.
+- js/engine.js: Physics, dash/terrain rules (Flying flies over all; Ground dashes over terrain + DEF boost; Ghost phases into terrain 2s), Weather Alchemy ticks (5-hit mutations), Wobbuffet Dummy Lab auto-regen & Counter-Test loop.
+- js/renderer.js: Smart camera (`camX`, `camY`, `activeZoom`), 6 mockup-matched centerpiece mosaics & biome balcony decks, dynamic tree/pillar occlusion fade, distinct Elemental Beam VFX, Under-Feet Micro-HUD arcs, Team-Tinted Projectile Rims, Off-Screen Edge Pointers, Ground Telegraphs, Hitbox/Hurtbox overlay (`[H]`), FPS counter.
+- js/ui.js: Roster Search/Type Filters, Saved Squads (3 `localStorage` slots), Fighter Inspector modal, Bench Strip (`[1]-[6]`), `createWobbuffetDummyInstance`, HUD/TrainingBar sync.
+- js/main.js: Input wiring (`WASD+J/K/F` & `Arrows+Z/X/C` presets), `Main Menu` / `Pause` / `Restart` / `Esc` / `Enter` / auto-pause on `visibilitychange`, Dummy Lab buttons (`Mode`, `Weather`, `Hitbox`, `Tape`, `Save [F5]`, `Load [F6]`, `Swap`, `Reset`).
+- js/audio.js: WebAudio 16-bit synth with `sound.volume` (0..1) and `sound.muted`.
+
+## 3. COMPLETED MILESTONES
+[DONE] Core 24-Fighter Roster + 31 Pre-Evolutions + Dynamic Evo Mode + Lore Scaling (`DEX_LORE_SCALE`) + Regigigas (#486 Slow Start).
+[DONE] 8-Dir PMD Sprites + Official PMD Mega/Deoxys sheets + Custom Pixel-Edited Mega/G-Max sheets (Blastoise glacier-cyan, G-Max Pikachu `gmaxChubbyX=1.18`).
+[DONE] Combat & Balance Overhaul: 360 mouse aim, 150ms input buffer, Hold-J Heavy, Dash Strike, Hold-K Empowered, ↓→+K Wide Enemy-Locked Beams (distinct per-type VFX), 7 Unique Signature Ult archetypes, 12 Fusion Ultimates, Quick Assist (`R`), Snap-Tag (`Q`/`1-6`), melee stagger, Perfect Block counter-stun, 0.85s guard cooldown, Tectonic Shatter 680px AoE.
+[DONE] 6 Half-Size (88x52) Mockup-Revamped Arenas + 6 Innate Weathers + 18 5-Hit Weather Alchemy Mutations + Sideline Trainers & Ambient Wild Pokemon.
+[DONE] Modes: 1v1, 3v3, 6v6, 4-Round Gauntlet, 2:00 Timer + Sudden Death, Clutch Overdrive, Early Oran Berry bias.
+[DONE] QOL Overhaul (All 7 Phases):
+  - Dedicated `Main Menu` button, upgraded Pause Menu (`Restart`, `Esc`/`Enter` hotkeys, Auto-Pause on tab switch).
+  - Roster Search, Type Filter pills, 3 Saved Squad slots, Mirror Match, Random Arena, Fighter Quick-Inspect modal.
+  - `[F] Guard` action bar button + cooldown, clickable Bench Strip portraits, Controls Modal (WASD / Arrows presets), persistent Settings Modal (Volume, Shake, Reticle, Dmg Nums, Micro-HUD, Team Rims, Auto-Pause, FPS), Career Wins/Streak badge.
+  - Wobbuffet (#202) Dummy Lab: 8-dir PMD sprites, 9999 auto-refill HP, 3-way behavior (Passive / Telegraphed Counter / Rival AI Spar), Weather switcher, `[H]` Hitbox/Hurtbox overlay, Input Tape, `[F5]`/`[F6]` Save/Load state, Instant Fighter Swap, Live DPS/Combo/Block Telemetry.
+  - Combat Clarity: Under-Feet Micro-HUD arcs, Team-Tinted Projectile Rims, Tree/Pillar Occlusion Fade, Off-Screen Edge Pointers, Ground Telegraphs.
+
+## 4. NEXT UP (READY TO IMPLEMENT ON USER APPROVAL)
+Plan file: `C:\Users\hasan_ilivu88\.gemini\antigravity\brain\c477a1d6-a82b-44df-bd57-2c77fbc2eb67\elemental_combos_traps_plan.md`
+- Phase 1 (Wizard of Legend Fluidity): Dash-Cancel recovery frames (15% CD refund + Flow Afterimage), 3-Hit Basic Combo String (`J->J->J` Elemental Finisher), Elemental Dash Arcana trails per type.
+- Phase 2 (Spell Combos): Elemental Priming marks (4s) + 14 Named Cross-Element Detonations (Thermal Shock, Shatterstrike, Plasma Overload, Flash Freeze, Volt Surge, Solar Flare, Bloom Burst, Void Collapse, Astral Prism, Venom Rupture, Magnet Storm, Draco Resonance, Mudslide Bog, Kinetic Detonate).
+- Phase 3 (Expanded Terrain Chemistry): Fairy/Psychic Sacred Zone, Ice+Magma Obsidian Steam, Ground+Ice Fissure, Dark/Ghost Cursed Mire, Electric+Steel Conduit + 2-tab Reactions Guide modal.
+- Phase 4 (12 Interactive Biome Traps + HAZARD SLAM!): 2 telegraphed traps per arena with elemental counters, knockback-slam bonus (+35% dmg, hitstop, +12% Ult), and Traps ON/OFF toggle.
+
+## 5. KNOWN GOTCHAS
+- In `js/renderer.js`, `const p = activePlayer()` / `const e = activeEnemy()` are declared around line 1252; earlier loops (e.g., rocks/pillars) must call `activePlayer()`/`activeEnemy()` directly. Camera zoom variable is `activeZoom` (not `zoom`).
+- Projectiles may use `pr.radius` or `pr.r`; always read `pr.radius || pr.r || 10`.
+- Avoid `ctx.filter = 'drop-shadow(...)'` per frame (causes severe lag); use lightweight radial gradients instead.
+
+## 6. UPDATE 2026-12-21: HIT COMBO + STUN GAUGE BUILT (UNTESTED IN BROWSER)
+Plan file: brain/.../hit_combo_plan.md. Implemented in js/combat.js, engine.js, ai.js, ui.js, renderer.js, state.js, main.js, index.html.
+- `getComboLength(f,isPlayer)`: 6 for styles rushdown/duelist/assassin/ninja/bruiser/frost (Weavile) or FIGHTING type, else 3. Casual AI is always 3.
+- `performMove1`: `comboStep` = hits done (next index). Hit-confirm gate via `comboHitConfirm` (set in applyDamage when `attacker.hitMeta.step` exists). Extended: hit 3 = launcher (`airTimer`/`airMax`, juggle hitStun), hit 6 = Super Finisher. Per-hit multipliers ext [0.85,0.95,1.15,0.85,0.95,1.7], base3 [0.92,1.08,1.55], x0.94^step proration. Soft aim assist for player.
+- `performPointBlankPulse` (70px radius, puts Special on cooldown): triggered from `performMove2` when comboWindow>0 && comboHitConfirm && (comboStep===2 || (len 6 && comboStep===5)).
+- Stun Gauge per Pokemon (fields stunGauge, stunIdle, stunImmune, stunTimer, stunWarned): `addStunGauge` (ghost x1.25, juggernaut/wrecker x0.8, mega x0.85, Regigigas slow start x0.7), `triggerStun` (2s stun via paraStun + 4s immunity). Fills: hit +6, heavy/launcher +10, super +20 extra, non-perfect block +8, wall splat +18, cliff drop +12, pulse +10. Perfect Block -10. Drains 8/s after 3s idle (only active fighters tick). HUD yellow bar under HP, stars + full-gauge ring in renderer, airLift in drawPmdFighterOnCanvas.
+- AI: tier depth {casual 2, rival 3, ace 4, champion 5} for extended chains, pulse cancel, reads mid-string pressure.
+- Dummy Lab telemetry shows HITS and RIVAL STUN %.
+- NOT VERIFIED: headless Edge smoke test failed to launch (exit 21), so a manual playtest is needed. First things to check: J J J / 6-hit string on Lucario/Weavile, launch lift, J J + K pulse, stun stars, Casual AI = 3 hits.
+
+## 7. UPDATE 2026-12-21/22: GROUNDED WALKS, MEGA SALAMENCE & SPRITE-ALIGNED HITBOXES
+- Grounded Walk Animations & Environmental Interactions (`js/state.js`, `js/arena.js`, `js/engine.js`, `js/renderer.js`):
+  - Anchored sprite feet (`footY = f.y + 5 - flyLift`) directly onto ground shadow instead of hovering; added `walkStepBob` and `1.28x` PMD Walk cycle.
+  - Walking through `tall_grass` rustles/sways blades (`tile.rustle`), brushing trees shakes canopies & sheds leaves (`tr.rustle`), snow/sand leave fading `state.footprints`, and footsteps spawn biome-matched dust/water ripples/embers/sparks (`footstepCdP/E`).
+- Mega Salamence (`0373`) Sprite Fix:
+  - Removed clunky vector red bat-wing polygon overlay in `js/renderer.js`.
+  - Re-baked all 5 8-dir sheets in `assets/pmd_mega/0373/mega_*-Anim.png` (royal cobalt-azure scales, silver-white armored vest, fused scarlet crescent arch wing) and visually verified.
+- Unified Sprite-Aligned Hitboxes & Hurtboxes (`js/combat.js`, `js/engine.js`, `js/renderer.js`):
+  - Added single-source-of-truth `getFighterHitbox(f)` (aligned to rendered sprite height `frameH * 2.05 * loreSc`, `cy = footY - visH * 0.38`) and `getMeleeSwingHitbox(f, sw)`.
+  - Wired into melee swings (fixed 360 behind-back hit bug), projectiles, beams, Charge Rush, Wobbuffet Counter orb (`radius` fix), Guard bubble, and `[H]` Hitbox Overlay so collision and visuals match 1:1.
+
+## 8. LOCAL AI & MCP TOOLING
+- Ollama v0.40.25 installed with `dzgg/qwen3.5-abliterated:4b` (3.3 GB, 100% GPU, 16K ctx on 8 GB VRAM).
+- Antigravity MCP servers live in `C:\Users\hasan_ilivu88\.gemini\config\mcp_config.json`:
+  - `ollama` -> `tools/ollama_mcp.ps1` (`ollama_chat`, `ollama_list_models`; `think: false` default for Qwen 3.5).
+  - `hermes` -> `tools/hermes_mcp.ps1` (`hermes_ask`, `hermes_status`, `hermes_sessions` -> `%LOCALAPPDATA%\hermes\bin\hermes.exe`).
