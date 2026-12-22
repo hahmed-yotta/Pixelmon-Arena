@@ -16,19 +16,64 @@ function buildArenaTerrain(arenaKey) {
   const rand = (a, b) => a + Math.random() * (b - a);
   const randInt = (a, b) => Math.floor(rand(a, b + 1));
 
-  // Clean, uncluttered green Boss Arena (no trees, tall grass, rocks, or stage clutter!)
+  // Sea of Stars–Inspired Sunlit Grassy Boss Sanctuary (40x24, clean sightlines + 5 elementally reactive ground features!)
+  const midC = (GRID_COLS - 1) * 0.5; // 19.5
+  const midR = (GRID_ROWS - 1) * 0.5; // 11.5
   for (let r = 0; r < GRID_ROWS; r++) {
     const row = [];
     for (let c = 0; c < GRID_COLS; c++) {
       const seed = ((r * 73 + c * 37 + r * c * 13) & 255);
+      const isBorder = (r < 2 || r >= GRID_ROWS - 2 || c < 2 || c >= GRID_COLS - 2);
+      const inPlaza = !isBorder && Math.hypot((c - midC) / 5.0, (r - midR) / 3.6) <= 1.0;
+      const kind = isBorder ? 'ruin_border' : (inPlaza ? 'flagstone' : 'grass');
       row.push({
-        kind: 'grass',
-        elev: 0, ramp: false,
-        timer: 0, spreadCd: 0, seed, flower: -1, tuft: false, vein: false
+        kind,
+        baseKind: kind,
+        elev: 0, ramp: false, permanentPool: false,
+        timer: 0, spreadCd: 0, seed, flower: -1, tuft: (seed % 3 === 0), vein: false
       });
     }
     state.grid.push(row);
   }
+
+  // 1. Two Shallow Sunlit Reflecting Pools (symmetrical NW & SE, zero movement penalty!)
+  const paintCleanFeature = (cx, cy, rx, ry, kind, permPool = false) => {
+    for (let r = 2; r < GRID_ROWS - 2; r++) {
+      for (let c = 2; c < GRID_COLS - 2; c++) {
+        if (Math.hypot((c - cx) / rx, (r - cy) / ry) <= 1.0) {
+          const t = state.grid[r][c];
+          if (t.kind === 'flagstone' || t.kind === 'ruin_border') continue;
+          t.kind = kind;
+          t.baseKind = kind;
+          t.permanentPool = permPool;
+          if (permPool) t.timer = 99;
+        }
+      }
+    }
+  };
+  paintCleanFeature(11, 6, 2.3, 1.8, 'puddle', true);
+  paintCleanFeature(28, 17, 2.3, 1.8, 'puddle', true);
+
+  // 2. Four Dewy Clover / Wildflower Patches (flat, low-profile sunlit flower beds)
+  paintCleanFeature(10, 17, 2.4, 1.8, 'clover_bed', false);
+  paintCleanFeature(29, 6, 2.4, 1.8, 'clover_bed', false);
+  paintCleanFeature(midC, 4.3, 2.8, 1.4, 'clover_bed', false);
+  paintCleanFeature(midC, 18.7, 2.8, 1.4, 'clover_bed', false);
+
+  // 3. Two Ancient Mossy Floor Runestones (flat solstice pads flush with the grass)
+  state.runestones = [
+    { x: 12.5 * TILE_SIZE, y: 12 * TILE_SIZE, r: 34, chargeType: null, color: '#94a3b8', timer: 0, cd: 0 },
+    { x: 27.5 * TILE_SIZE, y: 12 * TILE_SIZE, r: 34, chargeType: null, color: '#94a3b8', timer: 0, cd: 0 }
+  ];
+
+  // 4. Four Perimeter Ancient Braziers (arena corners — flare with Signature element!)
+  state.braziers = [
+    { x: 2.2 * TILE_SIZE, y: 2.2 * TILE_SIZE, color: '#f97316', type: 'FIRE', flareTimer: 0 },
+    { x: (GRID_COLS - 2.2) * TILE_SIZE, y: 2.2 * TILE_SIZE, color: '#f97316', type: 'FIRE', flareTimer: 0 },
+    { x: 2.2 * TILE_SIZE, y: (GRID_ROWS - 2.2) * TILE_SIZE, color: '#f97316', type: 'FIRE', flareTimer: 0 },
+    { x: (GRID_COLS - 2.2) * TILE_SIZE, y: (GRID_ROWS - 2.2) * TILE_SIZE, color: '#f97316', type: 'FIRE', flareTimer: 0 }
+  ];
+
   state.sidelineTrainers = [];
   state.ambientPokemon = [];
   state.ambientMotes = [];
@@ -798,6 +843,16 @@ function shiftWeatherFromElement(element, weight = 1) {
   }
 }
 
+function triggerBrazierFlare(type, color) {
+  if (!state.braziers) return;
+  const col = color || (type === 'WATER' ? '#38bdf8' : (type === 'PSYCHIC' ? '#e879f9' : '#f97316'));
+  state.braziers.forEach(bz => {
+    bz.type = type || 'FIRE';
+    bz.color = col;
+    bz.flareTimer = 3.2;
+  });
+}
+
 function recordReaction(x, y, label, color) {
   state.reactionsTriggered += 1;
   sound.react();
@@ -829,6 +884,38 @@ function applyElementToTerrain(x, y, element, ownerIsPlayer, radius = 36) {
   let electrifiedWater = false;
   let cooledMagma = false;
   let eruptedMagma = false;
+
+  // 0b. Ancient Mossy Floor Runestones (Psychic -> Arcane Conduit, Fire/Water -> Elemental Pulse Ring!)
+  if (state.runestones && state.runestones.length > 0) {
+    state.runestones.forEach(rs => {
+      if (rs.cd > 0 || Math.hypot(rs.x - x, rs.y - y) > radius + rs.r) return;
+      const caster = ownerIsPlayer ? activePlayer() : activeEnemy();
+      const target = ownerIsPlayer ? activeEnemy() : activePlayer();
+      if (element === 'PSYCHIC') {
+        rs.chargeType = 'PSYCHIC';
+        rs.color = '#e879f9';
+        rs.timer = 4.5;
+        rs.cd = 4.5;
+        if (caster && caster.hp > 0) caster.powerBuffTimer = Math.max(caster.powerBuffTimer || 0, 3.5);
+        state.slashes.push({ x: rs.x, y: rs.y, angle: 0, radius: 74, color: '#e879f9', vfx: 'psychic_parry', life: 0.34, maxLife: 0.34, isRing: true });
+        recordReaction(rs.x, rs.y - 10, '✨ ARCANE CONDUIT!', '#f0abfc');
+      } else if (element === 'FIRE' || element === 'WATER') {
+        rs.chargeType = element;
+        rs.color = element === 'FIRE' ? '#f97316' : '#38bdf8';
+        rs.timer = 3.5;
+        rs.cd = 4.8;
+        state.slashes.push({
+          x: rs.x, y: rs.y, angle: 0, radius: 105,
+          color: rs.color, vfx: element === 'WATER' ? 'wol_splash_ring' : 'mega_burst',
+          life: 0.36, maxLife: 0.36, isRing: true
+        });
+        recordReaction(rs.x, rs.y - 10, element === 'FIRE' ? '🔥 SOLAR RUNE!' : '💧 TIDAL RUNE!', rs.color);
+        if (target && target.hp > 0 && Math.hypot(target.x - rs.x, target.y - rs.y) <= 115) {
+          applyDamage(caster, target, 12, element, ownerIsPlayer, false, false, false);
+        }
+      }
+    });
+  }
 
   // 1. Check interaction with existing Clouds first
   state.clouds.forEach(cl => {
@@ -909,17 +996,30 @@ function applyElementToTerrain(x, y, element, ownerIsPlayer, radius = 36) {
       if (Math.hypot(tx - x, ty - y) > radius + 10) continue;
       const t = state.grid[r][c];
 
+      if (t.kind === 'ruin_border') continue;
+
       if (element === 'FIRE') {
-        if (t.kind === 'grass' || t.kind === 'tall_grass') {
+        if (t.kind === 'grass' || t.kind === 'tall_grass' || t.kind === 'clover_bed' || t.kind === 'starlight_clover') {
+          const wasClover = t.kind === 'clover_bed' || t.kind === 'starlight_clover';
           t.kind = 'burning';
-          t.timer = 4.2;
+          t.timer = wasClover ? 4.8 : 4.2;
           t.spreadCd = 1.05;
+        } else if (t.kind === 'flagstone' || t.kind === 'wet_stone') {
+          t.kind = 'scorched';
+          t.timer = 6.5;
         } else if (t.kind === 'puddle' || t.kind === 'electrified') {
-          t.kind = state.arenaKey === 'verdant_plains' ? 'grass' : 'stone';
+          if (!t.permanentPool) t.kind = t.baseKind === 'flagstone' ? 'flagstone' : 'grass';
           if (!madeSteam) {
             madeSteam = true;
             spawnCloud(tx, ty, 'steam', ownerIsPlayer);
-            recordReaction(tx, ty, '☁️ STEAM CLOUD!', '#e2e8f0');
+            state.slashes.push({ x: tx, y: ty, angle: 0, radius: 85, color: '#e2e8f0', vfx: 'mega_burst', life: 0.32, maxLife: 0.32, isRing: true });
+            recordReaction(tx, ty, '☁️ STEAM BURST!', '#e2e8f0');
+            // Brief AoE scalding steam burst damage!
+            const caster = ownerIsPlayer ? activePlayer() : activeEnemy();
+            const tgt = ownerIsPlayer ? activeEnemy() : activePlayer();
+            if (tgt && tgt.hp > 0 && Math.hypot(tgt.x - tx, tgt.y - ty) <= 90) {
+              applyDamage(caster, tgt, 10, 'FIRE', ownerIsPlayer, false, true);
+            }
           }
         } else if (t.kind === 'ice') {
           t.kind = 'puddle';
@@ -959,8 +1059,19 @@ function applyElementToTerrain(x, y, element, ownerIsPlayer, radius = 36) {
             recordReaction(tx, ty, '☁️ STEAM CLOUD!', '#e2e8f0');
           }
         } else if (t.kind === 'scorched') {
-          t.kind = 'grass';
-          t.timer = 0;
+          t.kind = t.baseKind === 'flagstone' ? 'wet_stone' : (t.baseKind || 'grass');
+          t.timer = t.kind === 'wet_stone' ? 6.5 : 0;
+        } else if (t.kind === 'flagstone') {
+          t.kind = 'wet_stone';
+          t.timer = 7.0;
+        } else if (t.kind === 'clover_bed') {
+          // Water blooms Dewy Clover -> Soothing Dew tiny regen for non-boss player!
+          const caster = ownerIsPlayer ? activePlayer() : activeEnemy();
+          if (caster && !caster.boss && caster.hp > 0 && caster.hp < caster.maxHp && (caster.dewHealCd || 0) <= 0 && Math.hypot(caster.x - tx, caster.y - ty) <= 95) {
+            caster.dewHealCd = 3.5;
+            caster.hp = Math.min(caster.maxHp, caster.hp + 4);
+            recordReaction(tx, ty, '💧 SOOTHING DEW +4', '#6ee7b7');
+          }
         } else if (t.kind === 'grass' || t.kind === 'stone' || t.kind === 'rubble' || t.kind === 'quicksand') {
           if (t.kind === 'quicksand') recordReaction(tx, ty, '💧 OASIS BLOOM!', '#38bdf8');
           t.kind = 'puddle';
@@ -978,8 +1089,17 @@ function applyElementToTerrain(x, y, element, ownerIsPlayer, radius = 36) {
           spawnCloud(tx, ty, 'steam', ownerIsPlayer);
           recordReaction(tx, ty, '🪨 OBSIDIAN WALL!', '#94a3b8');
         }
+      } else if (element === 'PSYCHIC') {
+        if (t.kind === 'clover_bed') {
+          t.kind = 'starlight_clover';
+          t.timer = 7.5;
+          if (!madeOvergrowth) {
+            madeOvergrowth = true;
+            recordReaction(tx, ty, '✨ STARLIGHT DUST!', '#e879f9');
+          }
+        }
       } else if (element === 'ELECTRIC') {
-        if (t.kind === 'puddle') {
+        if (t.kind === 'puddle' || t.kind === 'wet_stone') {
           t.kind = 'electrified';
           t.timer = 4.0;
           electrifiedWater = true;

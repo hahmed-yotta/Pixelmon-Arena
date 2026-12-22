@@ -115,6 +115,8 @@ const state = {
   cam: { x: 1600, y: 960, zoom: 0.90 },
   projectiles: [],
   bossTelegraphs: [],
+  runestones: [],
+  braziers: [],
   slashes: [],
   beams: [],
   hazards: [],

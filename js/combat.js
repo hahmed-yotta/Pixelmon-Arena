@@ -591,6 +591,27 @@ function applyDamage(attacker, defender, baseDamage, moveType, isPlayerAttack, h
   const volleyScale = (!isMelee && !isDoT && !isUlt && (defender.recentHitTimer || 0) > 0) ? 0.52 : 1.0;
   if (!isDoT) defender.recentHitTimer = 0.14;
 
+  // Tekken-Style Counter-Hit Bonus (+25% dmg when catching Startup, Whiff Recovery, or Boss Telegraph/Vulnerable!)
+  let isCounterHit = false;
+  if (!isDoT && attacker) {
+    const defInStartupOrWhiff = (defender.moveState === 'startup') || (defender.moveState === 'recovery' && !defender.moveHitConfirmed);
+    const bossVulnerableCounter = !!(defender.boss && (defender.boss.state === 'TELEGRAPH' || defender.boss.state === 'VULNERABLE'));
+    if (defInStartupOrWhiff || bossVulnerableCounter) {
+      isCounterHit = true;
+      bonusAdd += 0.25;
+      addPopup(defender.x, defender.y - 84, '⚡ COUNTER! +25%', '#facc15', 1.0);
+    }
+    // Hit-Confirm Frame Advantage: Landing a hit shaves whiff recovery down to on-hit recovery!
+    if (!attacker.boss && attacker.moveState && attacker.moveState !== 'idle' && !attacker.moveHitConfirmed) {
+      attacker.moveHitConfirmed = true;
+      const fd = attacker.lastMoveKey && MOVE_FRAME_DATA[attacker.lastMoveKey];
+      if (fd && attacker.moveState === 'recovery') {
+        const shave = Math.max(0, (fd.recWhiff - fd.recHit) * FRAME_SEC);
+        attacker.stateTimer = Math.max(0.03, attacker.stateTimer - shave);
+      }
+    }
+  }
+
   // Council Boss State Modifiers (Super Armor chip vs Stagger Punish!)
   let bossMult = 1.0;
   if (defender.boss && !isDoT) {
@@ -769,7 +790,7 @@ function applyDamage(attacker, defender, baseDamage, moveType, isPlayerAttack, h
   }
 
   if (!isDoT) {
-    state.hitstop = (heavy ? 0.075 : (superEff ? 0.055 : 0.028)) + ((hm && (hm.super || hm.pulse)) ? 0.035 : 0);
+    state.hitstop = (heavy ? 0.075 : (superEff ? 0.055 : 0.028)) + ((hm && (hm.super || hm.pulse)) ? 0.035 : 0) + (isCounterHit ? 0.032 : 0);
     const shakeMult = state.settings.shake === 'off' ? 0 : (state.settings.shake === 'reduced' ? 0.4 : 1.0);
     state.shake = (heavy ? 12 : (superEff ? 8 : 4.5)) * shakeMult;
     if (attacker && shakeMult > 0) {
@@ -817,19 +838,95 @@ function applyDamage(attacker, defender, baseDamage, moveType, isPlayerAttack, h
   syncHUD();
 }
 
-function performMove1(actor, target, isPlayer) {
-  if (!actor || actor.hp <= 0 || state.koSlowMo > 0 || actor.paraStun > 0 || (actor.hitStun || 0) > 0) return;
-  if (actor.cd1 > 0) {
-    if (actor.cd1 <= 0.16) actor.bufferedMove1 = 0.18;
+// ==================== TEKKEN-STYLE 60FPS FRAME DATA SYSTEM ====================
+const FRAME_SEC = 1 / 60;
+const MOVE_FRAME_DATA = {
+  basic1:    { startup: 6,  active: 4, recHit: 14, recWhiff: 20, adv:  2, label: 'BASIC 1' },
+  basic2:    { startup: 7,  active: 4, recHit: 16, recWhiff: 24, adv:  0, label: 'BASIC 2' },
+  basic3:    { startup: 10, active: 5, recHit: 28, recWhiff: 38, adv: -10, label: 'FINISHER' },
+  standard:  { startup: 14, active: 5, recHit: 26, recWhiff: 36, adv: -8, label: 'STANDARD' },
+  signature: { startup: 12, active: 6, recHit: 30, recWhiff: 36, adv: -12, label: 'SIGNATURE' }
+};
+
+function canActorCastMove(actor, moveKind) {
+  if (!actor || actor.boss) return true; // Bosses use the Council Boss telegraph state machine
+  const ms = actor.moveState || 'idle';
+  if (ms === 'idle') return true;
+  // Never cancel during Startup or Active frames!
+  if (ms === 'startup' || ms === 'active') return false;
+  // Hit-Confirm Cancel: Landing Basic 1 or Basic 2 lets you cancel late recovery into next Basic or Standard!
+  if (ms === 'recovery' && actor.moveHitConfirmed && (actor.lastMoveKey === 'basic1' || actor.lastMoveKey === 'basic2')) {
+    const fd = MOVE_FRAME_DATA[actor.lastMoveKey];
+    if ((moveKind === 'move1' || moveKind === 'move2') && actor.stateTimer <= (fd.recHit * 0.55) * FRAME_SEC) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function beginMoveStartup(actor, frameKey, castPayload) {
+  const fd = MOVE_FRAME_DATA[frameKey] || MOVE_FRAME_DATA.basic1;
+  actor.moveState = 'startup';
+  actor.stateTimer = fd.startup * FRAME_SEC;
+  actor.stateMaxTimer = actor.stateTimer;
+  actor.lastMoveKey = frameKey;
+  actor.lastFrameAdv = fd.adv;
+  actor.frameHudTimer = 1.85;
+  actor.moveHitConfirmed = false;
+  actor.pendingCast = castPayload;
+  actor.sprintTimer = 0;
+  actor.isSprinting = false;
+  const ang = getAimAngle(actor, castPayload.target, castPayload.isPlayer);
+  actor.faceAngle = ang;
+  actor.facing = Math.cos(ang) >= 0 ? 1 : -1;
+  setFighterAnim(actor, frameKey === 'standard' || frameKey === 'signature' ? 'Charge' : 'Attack', fd.startup * FRAME_SEC + 0.14, true);
+}
+
+function finishMoveStartupAndFire(actor) {
+  const pc = actor.pendingCast;
+  actor.pendingCast = null;
+  if (!pc || actor.hp <= 0) {
+    actor.moveState = 'idle';
+    actor.stateTimer = 0;
     return;
   }
-  const m = actor.move1;
-  // Wizard of Legend 3-Hit Ranged Basic Arcana Cadence (Hit 1 -> Hit 2 -> Empowered Finisher)
+  const fd = MOVE_FRAME_DATA[pc.frameKey] || MOVE_FRAME_DATA.basic1;
+  actor.moveState = 'active';
+  actor.stateTimer = fd.active * FRAME_SEC;
+  actor.stateMaxTimer = actor.stateTimer;
+  if (pc.kind === 'move1') executeMove1Cast(actor, pc.target, pc.isPlayer, pc.step, pc.isFinisher);
+  else if (pc.kind === 'move2') executeMove2Cast(actor, pc.target, pc.isPlayer, pc.isEmpowered);
+  else if (pc.kind === 'ult') executeUltimateCast(actor, pc.target, pc.isPlayer, pc.isCharged);
+}
+
+function performMove1(actor, target, isPlayer) {
+  if (!actor || actor.hp <= 0 || state.koSlowMo > 0 || actor.paraStun > 0 || (actor.hitStun || 0) > 0) return;
+  if (!canActorCastMove(actor, 'move1')) {
+    if (actor.moveState === 'recovery' && (actor.stateTimer || 0) <= 0.18) {
+      actor.inputBuffer = { action: 'move1', timer: 0.18 };
+    }
+    return;
+  }
+  if (actor.cd1 > 0) {
+    if (actor.cd1 <= 0.16) actor.inputBuffer = { action: 'move1', timer: 0.18 };
+    return;
+  }
   const step = actor.comboWindow > 0 ? (actor.comboStep % 3) : 0;
   const isFinisher = step === 2;
+  const frameKey = step === 0 ? 'basic1' : (step === 1 ? 'basic2' : 'basic3');
+
+  if (!actor.boss) {
+    beginMoveStartup(actor, frameKey, { kind: 'move1', target, isPlayer, step, isFinisher, frameKey });
+    return;
+  }
+  executeMove1Cast(actor, target, isPlayer, step, isFinisher);
+}
+
+function executeMove1Cast(actor, target, isPlayer, step, isFinisher) {
+  const m = actor.move1;
   actor.comboStep = isFinisher ? 0 : step + 1;
-  actor.comboWindow = isFinisher ? 0 : 0.65;
-  actor.cd1 = isFinisher ? m.cd * 1.45 : m.cd * 0.85; // Finisher has end-lag (dash-cancelable!)
+  actor.comboWindow = isFinisher ? 0 : 0.72;
+  actor.cd1 = isFinisher ? m.cd * 1.15 : m.cd * 0.65; // Frame recovery handles primary pacing
   actor.stealthBreakTimer = 1.4;
   actor.sprintTimer = 0;
   actor.isSprinting = false;
@@ -876,8 +973,15 @@ function performMove1(actor, target, isPlayer) {
   } else if (isFinisher && actor.id === 'mewtwo') {
     // Piercing Mind Lance
     fireBolt(0, dmg, rad * 1.1, spd * 1.22, { pierce: true });
+  } else if (actor.id === 'blastoise') {
+    // WoL Blastoise: Hits 1-2 = Crescent Aqua Arcs, Hit 3 = Surging Bubble Sphere (+ splash ring & puddle!)
+    if (isFinisher) {
+      fireBolt(0, dmg, rad * 1.35, spd * 0.92, { vfx: 'wol_bubble_orb', color: '#38bdf8', splashFinisher: true });
+    } else {
+      fireBolt(0, dmg, rad * 1.15, spd * 1.06, { vfx: 'wol_aqua_arc', color: '#38bdf8', arcFlip: step === 1 ? -1 : 1 });
+    }
   } else {
-    // Crisp single elemental bolt (Blastoise finisher splashes/soaks)
+    // Crisp single elemental bolt
     fireBolt(0, dmg, rad, spd);
   }
 
@@ -887,6 +991,20 @@ function performMove1(actor, target, isPlayer) {
 
 function performMove2(actor, target, isPlayer, isEmpowered = false) {
   if (!actor || actor.cd2 > 0 || actor.hp <= 0 || state.koSlowMo > 0 || actor.paraStun > 0) return;
+  if (!canActorCastMove(actor, 'move2')) {
+    if (actor.moveState === 'recovery' && (actor.stateTimer || 0) <= 0.18) {
+      actor.inputBuffer = { action: 'move2', timer: 0.18 };
+    }
+    return;
+  }
+  if (!actor.boss) {
+    beginMoveStartup(actor, 'standard', { kind: 'move2', target, isPlayer, isEmpowered, frameKey: 'standard' });
+    return;
+  }
+  executeMove2Cast(actor, target, isPlayer, isEmpowered);
+}
+
+function executeMove2Cast(actor, target, isPlayer, isEmpowered = false) {
   const m = actor.move2;
   const empMult = isEmpowered ? 1.35 : 1.0;
   actor.cd2 = m.cd;
@@ -1074,31 +1192,42 @@ function performMove2(actor, target, isPlayer, isEmpowered = false) {
 
   if (m.kind === 'beam') {
     sound.shoot();
-    const lockAng = target ? Math.atan2((target.y - 14) - (actor.y - 14), target.x - actor.x) : baseAng;
+    const lockAng = getAimAngle(actor, target, isPlayer);
     actor.faceAngle = lockAng;
     actor.facing = Math.cos(lockAng) >= 0 ? 1 : -1;
-    const beamLen = 320;
-    const endX = actor.x + Math.cos(lockAng) * beamLen;
-    const endY = actor.y - 14 + Math.sin(lockAng) * beamLen;
+    const ahbB = getFighterHitbox(actor);
+    const x1 = ahbB.x + Math.cos(lockAng) * 20;
+    const y1 = ahbB.y + Math.sin(lockAng) * 14;
+    const beamLen = 350;
+    const isBlastoise = actor.id === 'blastoise';
     state.beams.push({
-      x1: actor.x + Math.cos(lockAng) * 20, y1: actor.y - 14 + Math.sin(lockAng) * 14,
-      x2: endX, y2: endY,
-      color: m.color, vfx: 'hydro_pump', width: 36, life: 0.34, maxLife: 0.34
+      ownerIsPlayer: isPlayer,
+      x1, y1,
+      x2: x1 + Math.cos(lockAng) * 32,
+      y2: y1 + Math.sin(lockAng) * 32,
+      angle: lockAng,
+      curLen: 32,
+      maxLen: beamLen,
+      speed: 1450,
+      color: m.color || '#0ea5e9',
+      core: '#f0f9ff',
+      vfx: isBlastoise ? 'wol_hydro_pump' : 'hydro_pump',
+      width: isBlastoise ? 44 : 36,
+      damage: Math.round((m.damage || 22) * empMult),
+      type: m.type || 'WATER',
+      hitDone: false,
+      ricocheted: false,
+      paintStep: 0,
+      life: 0.44,
+      maxLife: 0.44
     });
     // Blastoise Hydro Pump recoil pushes Blastoise backward for instant spacing!
-    if (actor.id === 'blastoise' && actor.statuses.root <= 0) {
-      actor.kbVx = -Math.cos(baseAng) * 210;
-      actor.kbVy = -Math.sin(baseAng) * 210;
+    if (isBlastoise && actor.statuses.root <= 0) {
+      actor.kbVx = -Math.cos(lockAng) * 195;
+      actor.kbVy = -Math.sin(lockAng) * 195;
+      // Muzzle mist-cone spray
+      spawnParticles(x1, y1, '#f0f9ff', 8, 170);
     }
-    for (let step = 0.25; step <= 1.0; step += 0.25) {
-      applyElementToTerrain(actor.x + (endX - actor.x) * step, actor.y + (endY - actor.y) * step, 'WATER', isPlayer, 30);
-    }
-    state.projectiles.push({
-      ownerIsPlayer: isPlayer, vfx: m.vfx,
-      x: actor.x + Math.cos(baseAng) * 26, y: actor.y - 14 + Math.sin(baseAng) * 18,
-      vx: Math.cos(baseAng) * m.speed, vy: Math.sin(baseAng) * m.speed,
-      radius: m.radius, damage: m.damage, type: m.type, color: m.color, life: 0.72
-    });
     return;
   }
 
@@ -1204,7 +1333,7 @@ function fireBeamWithRicochet(actor, target, isPlayer, baseAng, cfg) {
   };
 
   // Immediate clash check if rival already has an active beam!
-  const rivalBeam = state.beams.find(b => b.ownerIsPlayer !== isPlayer && b.life > 0.12 && (b.vfx === 'qcf_beam' || b.vfx === 'ice_beam' || b.vfx === 'hydro_pump'));
+  const rivalBeam = state.beams.find(b => b.ownerIsPlayer !== isPlayer && b.life > 0.12 && (b.vfx === 'qcf_beam' || b.vfx === 'ice_beam' || b.vfx === 'hydro_pump' || b.vfx === 'wol_hydro_pump' || b.vfx === 'wol_hydro_cannon'));
   if (rivalBeam) {
     startBeamClash(beamObj, rivalBeam);
     return;
@@ -1244,6 +1373,8 @@ function performQcfBeam(actor, target, isPlayer) {
 
 function performDash(actor, dx, dy) {
   if (actor.hp <= 0 || state.koSlowMo > 0 || actor.statuses.root > 0 || actor.paraStun > 0) return;
+  // Tekken Startup Commitment: cannot dash-cancel out of Startup frames (only out of Recovery!)
+  if (!actor.boss && actor.moveState === 'startup') return;
   if (actor.maxDashCharges > 1) {
     if (actor.dashCharges <= 0) return;
   } else if (actor.cdDash > 0) {
@@ -1264,6 +1395,11 @@ function performDash(actor, dx, dy) {
   }
 
   // Dash-cancel spell recovery cleanly (Wizard of Legend fluidity!)
+  if (actor.moveState === 'recovery' || actor.moveState === 'active') {
+    actor.moveState = 'idle';
+    actor.stateTimer = 0;
+    actor.pendingCast = null;
+  }
   if (actor.cd1 > 0.08) actor.cd1 *= 0.72;
   actor.animLock = 0;
   actor.lungeTimer = 0;
@@ -1636,8 +1772,25 @@ function performUltimate(actor, target, isPlayer) {
   if (!actor || actor.hp <= 0 || state.koSlowMo > 0 || (actor.ultLockCd || 0) > 0) return;
   const isCharged = actor.ultCharge >= 100;
   if (!isCharged && (actor.cdUlt || 0) > 0) return;
+  if (!canActorCastMove(actor, 'ult')) {
+    if (actor.moveState === 'recovery' && (actor.stateTimer || 0) <= 0.18) {
+      actor.inputBuffer = { action: 'ult', timer: 0.18 };
+    }
+    return;
+  }
+  if (!actor.boss) {
+    if (isCharged) actor.iframe = Math.max(actor.iframe || 0, 0.65); // Charged Signature has startup i-frames!
+    beginMoveStartup(actor, 'signature', { kind: 'ult', target, isPlayer, isCharged, frameKey: 'signature' });
+    return;
+  }
+  executeUltimateCast(actor, target, isPlayer, isCharged);
+}
+
+function executeUltimateCast(actor, target, isPlayer, isCharged) {
   actor.ultLockCd = 0.55;
   const u = actor.ult;
+  // Flare Perimeter Arena Braziers with the Signature's element!
+  if (typeof triggerBrazierFlare === 'function') triggerBrazierFlare(u.type, u.color);
   if (isCharged) {
     actor.ultCharge = 0;
     actor.iframe = Math.max(actor.iframe || 0, 0.65); // Charged Signature grants i-frames!
@@ -1689,8 +1842,9 @@ function performUltimate(actor, target, isPlayer) {
 
   // 4. MEGA BEAM (Hydro Cannon, Psystrike, Blast Burn, Thunder Roar — 76px colossal elemental beam!)
   if (u.kind === 'mega_beam') {
+    const beamVfx = (actor.id === 'blastoise' || u.vfx === 'hydro_cannon') ? 'wol_hydro_cannon' : 'qcf_beam';
     fireBeamWithRicochet(actor, target, isPlayer, lockAng, {
-      name: u.name, type: u.type, damage: u.damage, color: u.color, core: '#ffffff', len: 580, width: 76, vfx: 'qcf_beam', phaseRocks: u.type === 'PSYCHIC'
+      name: u.name, type: u.type, damage: u.damage, color: u.color, core: '#ffffff', len: 580, width: 76, vfx: beamVfx, phaseRocks: u.type === 'PSYCHIC'
     });
     syncHUD();
     return;

@@ -105,6 +105,7 @@ function updateFighterState(f, dt, isPlayer) {
   f.guardCd = Math.max(0, (f.guardCd || 0) - dt);
   f.ultLockCd = Math.max(0, (f.ultLockCd || 0) - dt);
   f.recentHitTimer = Math.max(0, (f.recentHitTimer || 0) - dt);
+  f.dewHealCd = Math.max(0, (f.dewHealCd || 0) - dt);
 
   // Signature Ultimate: Full-Body Charge Rush (Volt Tackle, Flare Blitz, Giga Impact, etc.!)
   if (f.ultRush) {
@@ -196,16 +197,48 @@ function updateFighterState(f, dt, isPlayer) {
     if (f.speedBoostTimer <= 0) f.speedBoostStacks = 0;
   }
 
+  // Tekken-Style 60fps Frame State Machine (startup -> active -> recovery -> idle)
+  if ((f.frameHudTimer || 0) > 0) f.frameHudTimer = Math.max(0, f.frameHudTimer - dt);
+  if (f.moveState && f.moveState !== 'idle') {
+    if (f.paraStun > 0 || (f.hitStun || 0) > 0 || f.hp <= 0) {
+      f.moveState = 'idle';
+      f.stateTimer = 0;
+      f.pendingCast = null;
+    } else {
+      f.stateTimer = (f.stateTimer || 0) - dt;
+      if (f.stateTimer <= 0) {
+        if (f.moveState === 'startup') {
+          if (typeof finishMoveStartupAndFire === 'function') finishMoveStartupAndFire(f);
+        } else if (f.moveState === 'active') {
+          const fd = (typeof MOVE_FRAME_DATA !== 'undefined' && f.lastMoveKey) ? MOVE_FRAME_DATA[f.lastMoveKey] : null;
+          const recFrames = fd ? (f.moveHitConfirmed ? fd.recHit : fd.recWhiff) : 16;
+          f.moveState = 'recovery';
+          f.stateTimer = recFrames * (typeof FRAME_SEC !== 'undefined' ? FRAME_SEC : (1 / 60));
+          f.stateMaxTimer = f.stateTimer;
+        } else {
+          // Exiting recovery: whiffing Basic 1 or 2 resets the combo string!
+          if (!f.moveHitConfirmed && (f.lastMoveKey === 'basic1' || f.lastMoveKey === 'basic2')) {
+            f.comboStep = 0;
+            f.comboWindow = 0;
+          }
+          f.moveState = 'idle';
+          f.stateTimer = 0;
+        }
+      }
+    }
+  }
+
   // Phase 2: Universal 150ms Input Buffer (zero dropped inputs!)
   if (f.inputBuffer) {
     f.inputBuffer.timer -= dt;
     const b = f.inputBuffer;
     let fired = false;
-    if (b.action === 'move1' && f.cd1 <= 0 && rival) { performMove1(f, rival, isPlayer); fired = true; }
-    else if (b.action === 'move2' && f.cd2 <= 0 && rival) { performMove2(f, rival, isPlayer); fired = true; }
-    else if (b.action === 'qcf' && f.cd2 <= 0 && rival) { performQcfBeam(f, rival, isPlayer); fired = true; }
-    else if (b.action === 'dash' && (f.maxDashCharges > 1 ? f.dashCharges > 0 : f.cdDash <= 0)) { performDash(f, b.dx || 0, b.dy || 0); fired = true; }
-    else if (b.action === 'ult' && f.ultCharge >= 100 && rival) { performUltimate(f, rival, isPlayer); fired = true; }
+    const canBufCast = typeof canActorCastMove === 'function' ? canActorCastMove(f, b.action) : true;
+    if (b.action === 'move1' && canBufCast && f.cd1 <= 0 && rival) { performMove1(f, rival, isPlayer); fired = true; }
+    else if (b.action === 'move2' && canBufCast && f.cd2 <= 0 && rival) { performMove2(f, rival, isPlayer); fired = true; }
+    else if (b.action === 'qcf' && canBufCast && f.cd2 <= 0 && rival) { performQcfBeam(f, rival, isPlayer); fired = true; }
+    else if (b.action === 'dash' && f.moveState !== 'startup' && (f.maxDashCharges > 1 ? f.dashCharges > 0 : f.cdDash <= 0)) { performDash(f, b.dx || 0, b.dy || 0); fired = true; }
+    else if (b.action === 'ult' && canBufCast && (f.ultCharge >= 100 || (f.cdUlt || 0) <= 0) && rival) { performUltimate(f, rival, isPlayer); fired = true; }
     else if (b.action === 'tag' && state.tagCd <= 0 && isPlayer) { tagNextPlayer(); fired = true; }
     if (fired || b.timer <= 0) f.inputBuffer = null;
   }
@@ -307,9 +340,15 @@ function updateFighterState(f, dt, isPlayer) {
         color: (TYPE_COLORS[f.type] && TYPE_COLORS[f.type].hex) || '#38bdf8',
         life: 0.30, maxLife: 0.30
       });
-      // Charizard Wing Swoop leaves fire; Weavile Ice Skate freezes water!
+      // Charizard Wing Swoop leaves fire; Blastoise Rapid Spin sheds cerulean whirlpool wake; Weavile Ice Skate freezes water!
       if (f.id === 'charizard' && f.dashFlying) {
         applyElementToTerrain(f.x, f.y, 'FIRE', isPlayer, 26);
+      } else if (f.id === 'blastoise') {
+        applyElementToTerrain(f.x, f.y, 'WATER', isPlayer, 26);
+        if (state.ripples && state.ripples.length < 32) {
+          state.ripples.push({ x: f.x, y: f.y + 4, life: 0.45, maxLife: 0.45 });
+        }
+        spawnParticles(f.x, f.y - 6, Math.random() < 0.5 ? '#f0f9ff' : '#38bdf8', 3, 130);
       } else if (f.id === 'weavile') {
         applyElementToTerrain(f.x, f.y, 'ICE', isPlayer, 26);
       }
@@ -393,14 +432,40 @@ function updateEnvironment(dt) {
         }
         if (t.timer <= 0) t.kind = 'scorched';
       } else if (t.kind === 'puddle' || t.kind === 'electrified' || t.kind === 'ice') {
-        const basinSlow = (t.elev || 0) < 0 ? 0.6 : 1.0;
-        t.timer -= dt * basinSlow;
-        if (t.timer <= 0) {
-          t.kind = (t.kind === 'electrified' || t.kind === 'ice') ? 'puddle' : (state.arenaKey === 'verdant_plains' ? 'grass' : (state.arenaKey === 'glacial_cavern' ? 'snow' : 'stone'));
-          if (t.kind === 'puddle') t.timer = 4.0;
+        if (t.permanentPool && t.kind === 'puddle') {
+          t.timer = 99;
+        } else {
+          const basinSlow = (t.elev || 0) < 0 ? 0.6 : 1.0;
+          t.timer -= dt * basinSlow;
+          if (t.timer <= 0) {
+            t.kind = (t.kind === 'electrified' || t.kind === 'ice') ? 'puddle' : (t.baseKind || (state.arenaKey === 'verdant_plains' ? 'grass' : (state.arenaKey === 'glacial_cavern' ? 'snow' : 'stone')));
+            if (t.kind === 'puddle') t.timer = t.permanentPool ? 99 : 4.0;
+          }
         }
+      } else if (t.kind === 'wet_stone' || t.kind === 'starlight_clover') {
+        t.timer -= dt;
+        if (t.timer <= 0) {
+          t.kind = t.baseKind || (t.kind === 'wet_stone' ? 'flagstone' : 'clover_bed');
+        }
+      } else if (t.kind === 'scorched' && t.timer > 0) {
+        t.timer -= dt;
+        if (t.timer <= 0) t.kind = t.baseKind || 'grass';
       }
     }
+  }
+  if (state.runestones) {
+    state.runestones.forEach(rs => {
+      if (rs.cd > 0) rs.cd = Math.max(0, rs.cd - dt);
+      if (rs.timer > 0) {
+        rs.timer = Math.max(0, rs.timer - dt);
+        if (rs.timer <= 0) { rs.chargeType = null; rs.color = '#94a3b8'; }
+      }
+    });
+  }
+  if (state.braziers) {
+    state.braziers.forEach(bz => {
+      if (bz.flareTimer > 0) bz.flareTimer = Math.max(0, bz.flareTimer - dt);
+    });
   }
   toIgnite.forEach(([r, c]) => {
     state.grid[r][c].kind = 'burning';
@@ -1139,6 +1204,9 @@ function updateGame(rawDt) {
     if (p.slowStart) spdMult *= 0.62;
     else if (p.slowStartAwakened) spdMult *= 1.08;
     if ((p.hitStun || 0) > 0) spdMult *= 0.15;
+    // Tekken Frame Commitment: Startup (25% speed) & Recovery (35% speed) punish mindless spam!
+    if (p.moveState === 'startup') spdMult *= 0.25;
+    else if (p.moveState === 'active' || p.moveState === 'recovery') spdMult *= 0.35;
     if (state.trainerId === 'gold') spdMult *= 1.1;
     if (p.isMega) spdMult *= 1.18;
     if (state.arenaKey === 'volt_spire' && p.type === 'ELECTRIC') spdMult *= 1.18;
@@ -1160,6 +1228,7 @@ function updateGame(rawDt) {
     const pTile = getTileAt(p.x, p.y);
     const onIce = !!(pTile && pTile.tile.kind === 'ice' && !p.isFlying);
     if (onIce && p.id === 'weavile') spdMult *= 1.22;
+    if (pTile && pTile.tile.kind === 'starlight_clover') spdMult *= 1.12;
 
     // Phase 4: Snappy Movement Inertia & Reversal Skid Dust!
     const len = Math.hypot(ix, iy);
@@ -1220,16 +1289,29 @@ function updateGame(rawDt) {
     pr.y += pr.vy * projSpdMult * dt;
     pr.life -= dt;
 
-    // Fire & Water projectiles interact with tiles as they fly!
-    if (!pr.fromGeyser && (pr.type === 'FIRE' || pr.type === 'WATER' || pr.type === 'GRASS') && Math.random() < 0.35) {
+    // Fire, Water, Grass & Psychic projectiles interact with tiles & runestones as they fly!
+    if (!pr.fromGeyser && (pr.type === 'FIRE' || pr.type === 'WATER' || pr.type === 'GRASS' || pr.type === 'PSYCHIC') && Math.random() < 0.35) {
       applyElementToTerrain(pr.x, pr.y, pr.type, pr.ownerIsPlayer, 22);
     }
 
-    if (state.particles.length < 240 && Math.random() < 0.55) {
-      state.particles.push({
-        x: pr.x, y: pr.y, vx: (Math.random() - 0.5) * 35, vy: (Math.random() - 0.5) * 35,
-        size: pr.vfx === 'flamethrower' ? 6 : 4, color: pr.color, shape: 'square', rot: 0, life: 0.16, maxLife: 0.16
-      });
+    if (state.particles.length < 80 && Math.random() < 0.55) {
+      if (pr.vfx === 'wol_aqua_arc' || pr.vfx === 'wol_bubble_orb') {
+        // WoL directional perpendicular droplet shedding (crisp white foam + cerulean drops)
+        const ang = Math.atan2(pr.vy, pr.vx);
+        const side = Math.random() < 0.5 ? 1 : -1;
+        const pAng = ang + side * (Math.PI * 0.5 + (Math.random() - 0.5) * 0.5);
+        const pSpd = 45 + Math.random() * 55;
+        state.particles.push({
+          x: pr.x, y: pr.y, vx: Math.cos(pAng) * pSpd, vy: Math.sin(pAng) * pSpd,
+          size: 2.5 + Math.random() * 1.5, color: Math.random() < 0.45 ? '#f0f9ff' : '#38bdf8',
+          shape: 'square', rot: 0, life: 0.16, maxLife: 0.16
+        });
+      } else {
+        state.particles.push({
+          x: pr.x, y: pr.y, vx: (Math.random() - 0.5) * 35, vy: (Math.random() - 0.5) * 35,
+          size: pr.vfx === 'flamethrower' ? 6 : 4, color: pr.color, shape: 'square', rot: 0, life: 0.16, maxLife: 0.16
+        });
+      }
     }
 
     // Tactical Rock, Cliff Elevation & Tree Trunk Cover Collision (Ghost phases right through!)
@@ -1260,7 +1342,16 @@ function updateGame(rawDt) {
     const hitTarget = Math.hypot(pr.x - thb.x, pr.y - thb.y) <= prRad + thb.r;
     if (hitTarget) {
       applyDamage(attacker, target, pr.damage, pr.type, pr.ownerIsPlayer, !!pr.heavy);
-      if (!pr.fromGeyser) applyElementToTerrain(pr.x, target.y, pr.type, pr.ownerIsPlayer, 38);
+      if (!pr.fromGeyser) applyElementToTerrain(pr.x, target.y, pr.type, pr.ownerIsPlayer, pr.splashFinisher ? 54 : 38);
+      if (pr.splashFinisher) {
+        // WoL Bubble Sphere 360° Splash Ring + elliptical water ripple!
+        state.slashes.push({
+          x: pr.x, y: target.y - 6, angle: 0, radius: 64,
+          color: '#38bdf8', vfx: 'wol_splash_ring', life: 0.28, maxLife: 0.28, isRing: true
+        });
+        spawnParticles(pr.x, target.y - 8, '#f0f9ff', 10, 190);
+        if (state.ripples && state.ripples.length < 32) state.ripples.push({ x: pr.x, y: target.y + 4, life: 0.6, maxLife: 0.6 });
+      }
       if (pr.leavesPool) {
         state.hazards.push({
           ownerIsPlayer: pr.ownerIsPlayer, x: pr.x, y: target.y, radius: 44,
@@ -1348,7 +1439,7 @@ function updateGame(rawDt) {
       }
 
       // Check collision with opposing beam -> BEAM CLASH!
-      const otherBeam = state.beams.find((ob, idx) => idx !== i && ob.ownerIsPlayer !== bm.ownerIsPlayer && (ob.vfx === 'qcf_beam' || ob.vfx === 'ice_beam' || ob.vfx === 'hydro_pump'));
+      const otherBeam = state.beams.find((ob, idx) => idx !== i && ob.ownerIsPlayer !== bm.ownerIsPlayer && (ob.vfx === 'qcf_beam' || ob.vfx === 'ice_beam' || ob.vfx === 'hydro_pump' || ob.vfx === 'wol_hydro_pump' || ob.vfx === 'wol_hydro_cannon'));
       if (otherBeam && pointToSegmentDist(bm.x2, bm.y2, otherBeam.x1, otherBeam.y1, otherBeam.x2, otherBeam.y2) <= 44) {
         startBeamClash(bm, otherBeam);
         break;

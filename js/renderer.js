@@ -338,13 +338,78 @@ function renderArena() {
       const sd = t.seed || 0;
 
       if (t.kind === 'grass') {
-        if (hasForestTiles) {
-          const coords = t.flower >= 0 ? grassFlowerCoords[sd % grassFlowerCoords.length] : grassCleanCoords[sd % grassCleanCoords.length];
-          ctx.drawImage(pmdTiles.forest, coords[0] * 24, coords[1] * 24, 24, 24, x, y, tw, th);
-        } else {
-          const turfPalette = ['#1d5e3b', '#1a5536', '#206640', '#184e32'];
-          ctx.fillStyle = turfPalette[(sd + (odd ? 0 : 1)) & 3];
+        // Sea of Stars–Inspired Sunlit Warm-Emerald Pixel Turf!
+        const turfPalette = ['#2e7d47', '#35894f', '#3a9353', '#297240'];
+        ctx.fillStyle = turfPalette[(sd + (odd ? 0 : 1)) & 3];
+        ctx.fillRect(x, y, tw, th);
+        // Subtle sunlit pixel turf blades & golden-hour micro-highlights
+        if ((sd & 3) === 0) {
+          ctx.fillStyle = '#4cb062';
+          ctx.fillRect(x + ((sd * 5) % 22 + 3) * sx, y + ((sd * 7) % 20 + 4) * sy, 3 * sx, 2 * sy);
+          ctx.fillRect(x + ((sd * 5) % 22 + 5) * sx, y + ((sd * 7) % 20 + 2) * sy, 2 * sx, 2 * sy);
+        } else if ((sd & 7) === 1) {
+          ctx.fillStyle = '#215d39';
+          ctx.fillRect(x + ((sd * 9) % 20 + 4) * sx, y + ((sd * 3) % 20 + 6) * sy, 4 * sx, 2 * sy);
+        }
+      } else if (t.kind === 'ruin_border') {
+        // Weathered Mossy Limestone Ruin Border framing the 40x24 sanctuary
+        const stonePal = ['#7c8a99', '#8a98a8', '#707e8d', '#94a3b8'];
+        ctx.fillStyle = stonePal[(sd + (odd ? 1 : 0)) & 3];
+        ctx.fillRect(x, y, tw, th);
+        // Crisp warm limestone top highlight + dark mortar bevel
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(x + 1 * sx, y + 1 * sy, tw - 3 * sx, 2.5 * sy);
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(x, y + th - 2.5 * sy, tw, 2.5 * sy);
+        ctx.fillRect(x + tw - 2 * sx, y, 2 * sx, th);
+        // Emerald moss crevices tucked into stone corners
+        if ((sd % 3) === 0) {
+          ctx.fillStyle = '#2e7d47';
+          ctx.fillRect(x + 2 * sx, y + th - 6 * sy, 7 * sx, 4 * sy);
+          ctx.fillStyle = '#4cb062';
+          ctx.fillRect(x + 3 * sx, y + th - 6 * sy, 4 * sx, 2 * sy);
+        }
+      } else if (t.kind === 'flagstone' || t.kind === 'wet_stone') {
+        // Sun-Baked Center Flagstone Plaza (Warm Limestone Mosaic)
+        const flagPal = ['#c2b8a3', '#b5ab96', '#ccc3ae', '#aba18c'];
+        ctx.fillStyle = flagPal[(sd + (odd ? 0 : 1)) & 3];
+        ctx.fillRect(x, y, tw, th);
+        ctx.fillStyle = 'rgba(255, 251, 235, 0.32)';
+        ctx.fillRect(x + 2 * sx, y + 2 * sy, tw - 5 * sx, 2 * sy);
+        ctx.strokeStyle = 'rgba(71, 85, 105, 0.28)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, tw - 1, th - 1);
+        if (t.kind === 'wet_stone') {
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.34)';
           ctx.fillRect(x, y, tw, th);
+          if (((Math.floor(now / 320) + r + c) % 4) === 0) {
+            ctx.fillStyle = 'rgba(240, 249, 255, 0.55)';
+            ctx.fillRect(x + 6 * sx, y + 8 * sy, 10 * sx, 2.5 * sy);
+          }
+        }
+      } else if (t.kind === 'clover_bed' || t.kind === 'starlight_clover') {
+        // Low-Profile Sunlit Dewy Clover & Wildflower Bed (zero sprite obstruction!)
+        const isStar = t.kind === 'starlight_clover';
+        ctx.fillStyle = isStar ? '#2d6a5e' : (odd ? '#2f854a' : '#389655');
+        ctx.fillRect(x, y, tw, th);
+        // Flat clover leaf clusters
+        ctx.fillStyle = isStar ? '#6ee7b7' : '#4cb062';
+        ctx.fillRect(x + 4 * sx, y + 6 * sy, 6 * sx, 4 * sy);
+        ctx.fillRect(x + 17 * sx, y + 18 * sy, 7 * sx, 4 * sy);
+        // Sunlit pixel blooms (golden/azure) or pulsing Starlight Dust motes!
+        const sway = Math.sin(now * 0.004 + c * 0.9 + r) * 1.2 * sx;
+        if (isStar) {
+          const twk = 0.6 + 0.4 * Math.sin(now * 0.01 + sd);
+          ctx.fillStyle = `rgba(232, 121, 249, ${twk.toFixed(2)})`;
+          ctx.fillRect(x + (7 + (sd % 12)) * sx + sway, y + (6 + ((sd * 3) % 14)) * sy, 3.5 * sx, 3.5 * sy);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(x + (16 + (sd % 8)) * sx - sway, y + (12 + ((sd * 5) % 10)) * sy, 2.5 * sx, 2.5 * sy);
+          glowLights.push({ x: (c + 0.5) * TILE_SIZE * sx, y: (r + 0.5) * TILE_SIZE * sy, r: 34 * Math.min(sx, sy), color: 'rgba(232, 121, 249, 0.14)' });
+        } else {
+          ctx.fillStyle = (sd % 2 === 0) ? '#fde047' : '#7dd3fc';
+          ctx.fillRect(x + (6 + (sd % 14)) * sx + sway, y + (7 + ((sd * 3) % 14)) * sy, 3.5 * sx, 3.5 * sy);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(x + (15 + (sd % 10)) * sx - sway, y + (14 + ((sd * 7) % 10)) * sy, 2.5 * sx, 2.5 * sy);
         }
       } else if (t.kind === 'tall_grass') {
         if (hasForestTiles) {
@@ -408,7 +473,7 @@ function renderArena() {
           ctx.fillRect(x + (7 + (sd % 16)) * sx, y + (9 + ((sd * 3) % 14)) * sy, 2.5 * sx, 2.5 * sy);
         }
       } else if (t.kind === 'puddle' || t.kind === 'electrified') {
-        // Authentic PMD animated cerulean water with 4-way shoreline autotiling
+        // Sea of Stars Shallow Sunlit Reflecting Pool (crystal-clear cerulean + pebbles + sky shimmer!)
         const isElec = t.kind === 'electrified';
         const isW = k => k === 'puddle' || k === 'electrified';
         const nTop = isW(tileKindAt(r - 1, c));
@@ -416,17 +481,23 @@ function renderArena() {
         const nLft = isW(tileKindAt(r, c - 1));
         const nRgt = isW(tileKindAt(r, c + 1));
 
-        if (isTileReady(waterSheet)) {
-          const rect = getDtefTileRect(nTop, nBot, nLft, nRgt, 6);
-          ctx.drawImage(waterSheet, rect.sx, rect.sy, 24, 24, x, y, tw, th);
-          if (isElec) {
-            ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
-            ctx.fillRect(x, y, tw, th);
-          }
-        } else {
-          ctx.fillStyle = isElec ? '#082f49' : '#0369a1';
-          ctx.fillRect(x, y, tw, th);
+        ctx.fillStyle = isElec ? '#0c4a6e' : (odd ? '#0ea5e9' : '#0284c7');
+        ctx.fillRect(x, y, tw, th);
+        // Subtle smooth submerged pebbles
+        if ((sd % 3) === 0) {
+          ctx.fillStyle = 'rgba(3, 105, 161, 0.55)';
+          ctx.fillRect(x + (6 + (sd % 14)) * sx, y + (8 + ((sd * 5) % 12)) * sy, 5 * sx, 3.5 * sy);
         }
+        // Animated diagonal sky-shimmer caustics
+        const shim = ((now * 0.018 + c * 9 + r * 5) % 28);
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.34)';
+        ctx.fillRect(x + (shim % 20) * sx, y + ((sd * 3) % 18 + 4) * sy, 9 * sx, 2 * sy);
+        // Crisp shallow shoreline foam edges against grass
+        ctx.fillStyle = '#bae6fd';
+        if (!nTop) ctx.fillRect(x, y, tw, 2.5 * sy);
+        if (!nBot) ctx.fillRect(x, y + th - 2.5 * sy, tw, 2.5 * sy);
+        if (!nLft) ctx.fillRect(x, y, 2.5 * sx, th);
+        if (!nRgt) ctx.fillRect(x + tw - 2.5 * sx, y, 2.5 * sx, th);
         if (isElec) {
           const spark = (Math.floor(now / 85) + c + r) % 2 === 0;
           ctx.fillStyle = spark ? '#fef08a' : '#38bdf8';
@@ -797,15 +868,83 @@ function renderArena() {
     ctx.restore();
   }
 
-  // 1b. Natural Wild Edge Framing (No artificial symmetric arena lines!)
+  // 1b. Sea of Stars Sanctuary Details: Center Solstice Emblem, Floor Runestones, Perimeter Braziers & Dappled Sunlight!
   ctx.save();
+  const scSoS = Math.min(sx, sy);
   if (isVerdant) {
-    // Dense organic forest treeline border along world edges
-    ctx.fillStyle = 'rgba(7, 38, 21, 0.78)';
-    ctx.fillRect(0, 0, state.worldW * sx, 22 * sy);
-    ctx.fillRect(0, (state.worldH - 22) * sy, state.worldW * sx, 22 * sy);
-    ctx.fillRect(0, 0, 22 * sx, state.worldH * sy);
-    ctx.fillRect((state.worldW - 22) * sx, 0, 22 * sx, state.worldH * sy);
+    // Inner mossy stone border drop shadow onto the grass
+    const bx0 = 2 * TILE_SIZE * sx, by0 = 2 * TILE_SIZE * sy;
+    const bw0 = (GRID_COLS - 4) * TILE_SIZE * sx, bh0 = (GRID_ROWS - 4) * TILE_SIZE * sy;
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.38)';
+    ctx.lineWidth = 5 * scSoS;
+    ctx.strokeRect(bx0, by0, bw0, bh0);
+
+    // Sun-Baked Center Flagstone Solstice Ring Mosaic
+    const pcx = state.worldW * 0.5 * sx, pcy = state.worldH * 0.5 * sy;
+    ctx.strokeStyle = 'rgba(254, 243, 199, 0.42)';
+    ctx.lineWidth = 2.4 * scSoS;
+    ctx.beginPath(); ctx.ellipse(pcx, pcy, 138 * sx, 98 * sy, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(100, 116, 139, 0.35)';
+    ctx.lineWidth = 1.6 * scSoS;
+    ctx.beginPath(); ctx.ellipse(pcx, pcy, 54 * sx, 38 * sy, 0, 0, Math.PI * 2); ctx.stroke();
+
+    // Ancient Mossy Floor Runestones (Flat Solstice Pads)
+    if (state.runestones && state.runestones.length > 0) {
+      state.runestones.forEach(rs => {
+        const rx = rs.x * sx, ry = rs.y * sy, rr = rs.r * scSoS;
+        const active = rs.timer > 0;
+        ctx.fillStyle = '#64748b';
+        ctx.beginPath(); ctx.ellipse(rx, ry, rr, rr * 0.78, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath(); ctx.ellipse(rx, ry - 1 * scSoS, rr * 0.84, rr * 0.64, 0, 0, Math.PI * 2); ctx.fill();
+        // Carved solstice rune glyph (glows when elementally activated!)
+        ctx.strokeStyle = active ? rs.color : 'rgba(203, 213, 225, 0.65)';
+        ctx.lineWidth = (active ? 3 : 1.8) * scSoS;
+        ctx.beginPath(); ctx.ellipse(rx, ry, rr * 0.55, rr * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(rx - rr * 0.45, ry); ctx.lineTo(rx + rr * 0.45, ry);
+        ctx.moveTo(rx, ry - rr * 0.34); ctx.lineTo(rx, ry + rr * 0.34);
+        ctx.stroke();
+        if (active) {
+          glowLights.push({ x: rx, y: ry, r: 62 * scSoS, color: rs.chargeType === 'PSYCHIC' ? 'rgba(232, 121, 249, 0.25)' : (rs.chargeType === 'WATER' ? 'rgba(56, 189, 248, 0.25)' : 'rgba(249, 115, 22, 0.25)') });
+        }
+      });
+    }
+
+    // 4 Perimeter Ancient Stone Braziers (flare with Signature element!)
+    if (state.braziers && state.braziers.length > 0) {
+      state.braziers.forEach(bz => {
+        const fx = bz.x * sx, fy = bz.y * sy;
+        const flare = bz.flareTimer > 0 ? (1.45 + Math.sin(now * 0.025) * 0.22) : (0.95 + Math.sin(now * 0.012 + bz.x) * 0.12);
+        // Stone pedestal basin
+        ctx.fillStyle = '#475569';
+        ctx.beginPath(); ctx.arc(fx, fy, 15 * scSoS, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath(); ctx.arc(fx, fy - 1 * scSoS, 11 * scSoS, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath(); ctx.arc(fx, fy - 1 * scSoS, 7.5 * scSoS, 0, Math.PI * 2); ctx.fill();
+        // Animated elemental flame
+        ctx.fillStyle = bz.color || '#f97316';
+        ctx.beginPath(); ctx.arc(fx, fy - 3 * scSoS, 7.5 * flare * scSoS, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath(); ctx.arc(fx, fy - 4 * scSoS, 4 * flare * scSoS, 0, Math.PI * 2); ctx.fill();
+        glowLights.push({ x: fx, y: fy, r: (bz.flareTimer > 0 ? 92 : 52) * scSoS, color: bz.type === 'WATER' ? 'rgba(56, 189, 248, 0.22)' : (bz.type === 'PSYCHIC' ? 'rgba(232, 121, 249, 0.22)' : 'rgba(251, 146, 60, 0.20)') });
+      });
+    }
+
+    // Subtle Sea of Stars Dappled Diagonal Sunlight Bands (rendered UNDER telegraphs & fighters!)
+    const sunDrift = (now * 0.008) % (state.worldW * sx);
+    ctx.fillStyle = 'rgba(254, 249, 195, 0.065)';
+    for (let b = -1; b < 4; b++) {
+      const bandX = b * 360 * sx + (sunDrift * 0.15) % (360 * sx);
+      ctx.beginPath();
+      ctx.moveTo(bandX, 0);
+      ctx.lineTo(bandX + 125 * sx, 0);
+      ctx.lineTo(bandX - 95 * sx, state.worldH * sy);
+      ctx.lineTo(bandX - 220 * sx, state.worldH * sy);
+      ctx.closePath();
+      ctx.fill();
+    }
   } else {
     // Rugged volcanic canyon rim along world edges
     ctx.fillStyle = 'rgba(13, 8, 16, 0.86)';
@@ -1392,6 +1531,54 @@ function renderArena() {
       ctx.restore();
     }
 
+    // Tekken Startup Wind-up Ring + Blastoise Twin-Cannon Charge & Rapid Spin Whirlpool Wake!
+    if (f.moveState === 'startup' && (f.stateMaxTimer || 0) > 0) {
+      const sp = 1 - Math.max(0, (f.stateTimer || 0) / f.stateMaxTimer);
+      const sc = Math.min(sx, sy);
+      ctx.save();
+      if (f.id === 'blastoise' && (f.lastMoveKey === 'standard' || f.lastMoveKey === 'signature')) {
+        // Twin shoulder-cannon gathering water rings!
+        const ang = f.faceAngle || 0;
+        const px = -Math.sin(ang) * 14, py = Math.cos(ang) * 14;
+        const rRing = (16 - sp * 8) * sc;
+        [-1, 1].forEach(side => {
+          const cx = (f.x + Math.cos(ang) * 12 + px * side) * sx;
+          const cy = (f.y - 18 + Math.sin(ang) * 10 + py * side) * sy;
+          ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 4 * sc;
+          ctx.beginPath(); ctx.arc(cx, cy, rRing, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.2 * sc;
+          ctx.beginPath(); ctx.arc(cx, cy, rRing, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#f0f9ff';
+          ctx.beginPath(); ctx.arc(cx, cy, (3 + sp * 4) * sc, 0, Math.PI * 2); ctx.fill();
+        });
+      } else {
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
+        ctx.lineWidth = 2.4 * sc;
+        ctx.beginPath();
+        ctx.ellipse(f.x * sx, (f.y + 4) * sy, (34 - sp * 10) * sc, (14 - sp * 4) * sc, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (f.id === 'blastoise' && f.dashTimer > 0) {
+      // WoL Rapid Spin: 3-tone swirling cerulean whirlpool wake!
+      const sc = Math.min(sx, sy);
+      const spin = now * 0.022;
+      ctx.save();
+      ctx.translate(f.x * sx, (f.y + 2) * sy);
+      ctx.scale(1, 0.45);
+      for (let arm = 0; arm < 3; arm++) {
+        const a0 = spin + (arm * Math.PI * 2) / 3;
+        ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 7 * sc;
+        ctx.beginPath(); ctx.arc(0, 0, 32 * sc, a0, a0 + 1.45); ctx.stroke();
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4 * sc;
+        ctx.beginPath(); ctx.arc(0, 0, 32 * sc, a0, a0 + 1.35); ctx.stroke();
+        ctx.strokeStyle = '#f0f9ff'; ctx.lineWidth = 2 * sc;
+        ctx.beginPath(); ctx.arc(0, 0, 26 * sc, a0 + 0.2, a0 + 1.1); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     const drewPmd = drawPmdFighterOnCanvas(f, sx, sy);
     if (drewPmd) el.style.display = 'none';
     else positionFallbackSprite(el, f, sx, sy, camX, camY, activeZoom, w, h);
@@ -1569,6 +1756,80 @@ function renderArena() {
           ctx.beginPath(); ctx.arc(x1 + bdx * t, y1 + bdy * t, bw * 0.65, 0, Math.PI * 2); ctx.stroke();
         }
       }
+    } else if (bm.vfx === 'wol_hydro_pump' || bm.vfx === 'wol_hydro_cannon') {
+      // Wizard of Legend 3-Tone Cel-Shaded Pressurized Water Torrent!
+      const isCannon = bm.vfx === 'wol_hydro_cannon';
+      const sc = Math.min(sx, sy);
+      const bw = (bm.width || (isCannon ? 76 : 44)) * (0.52 + 0.48 * ratio) * sc;
+      const x1 = bm.x1 * sx, y1 = bm.y1 * sy, x2 = bm.x2 * sx, y2 = bm.y2 * sy;
+      const bdx = x2 - x1, bdy = y2 - y1, bLen = Math.hypot(bdx, bdy) || 1;
+      const ux = bdx / bLen, uy = bdy / bLen;
+      const nx = -uy, ny = ux;
+      ctx.lineCap = 'round';
+
+      // 1. Deep Abyssal Navy Outline (#0369a1)
+      if (!isCannon) {
+        // Twin shoulder-cannon jets converging into the pressurized stream!
+        const sep = 11 * sc;
+        [-1, 1].forEach(side => {
+          ctx.strokeStyle = '#0369a1'; ctx.lineWidth = bw * 0.56;
+          ctx.beginPath(); ctx.moveTo(x1 + nx * sep * side, y1 + ny * sep * side); ctx.lineTo(x2, y2); ctx.stroke();
+          ctx.strokeStyle = '#0ea5e9'; ctx.lineWidth = bw * 0.36;
+          ctx.beginPath(); ctx.moveTo(x1 + nx * sep * side, y1 + ny * sep * side); ctx.lineTo(x2, y2); ctx.stroke();
+        });
+      }
+      ctx.strokeStyle = '#0369a1'; ctx.lineWidth = bw * (isCannon ? 1.18 : 0.96);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      // 2. Vibrant Cerulean Body (#0ea5e9 / #38bdf8)
+      ctx.strokeStyle = '#0ea5e9'; ctx.lineWidth = bw * (isCannon ? 0.92 : 0.72);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = bw * (isCannon ? 0.54 : 0.42);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      // 3. Pure White Core & Scrolling Foam Chevrons (#f0f9ff)
+      ctx.strokeStyle = '#f0f9ff'; ctx.lineWidth = bw * (isCannon ? 0.24 : 0.16);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+
+      const chevCount = isCannon ? 8 : 5;
+      ctx.strokeStyle = '#f0f9ff'; ctx.lineWidth = (isCannon ? 3.5 : 2.4) * sc;
+      for (let s = 0; s < chevCount; s++) {
+        const t = ((s / chevCount) + (now * (isCannon ? 0.0055 : 0.0045))) % 1;
+        const cx = x1 + bdx * t, cy = y1 + bdy * t;
+        const cw = bw * (isCannon ? 0.52 : 0.44);
+        const cl = (isCannon ? 14 : 9) * sc;
+        ctx.beginPath();
+        ctx.moveTo(cx - ux * cl + nx * cw, cy - uy * cl + ny * cw);
+        ctx.lineTo(cx + ux * cl, cy + uy * cl);
+        ctx.lineTo(cx - ux * cl - nx * cw, cy - uy * cl - ny * cw);
+        ctx.stroke();
+      }
+      // 4. Muzzle Mist-Cone / Abyssal Vortex
+      const mRad = (isCannon ? 28 : 16) * sc * (0.7 + 0.3 * ratio);
+      ctx.fillStyle = '#0369a1';
+      ctx.beginPath(); ctx.arc(x1, y1, mRad * 1.15, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f0f9ff';
+      ctx.beginPath(); ctx.arc(x1, y1, mRad * 0.65, 0, Math.PI * 2); ctx.fill();
+      // 5. Endpoint Crashing Wave-Crest Splash Nova
+      const tipR = (isCannon ? 36 : 22) * sc * (0.75 + 0.35 * Math.sin(now * 0.03));
+      ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 4 * sc;
+      ctx.beginPath(); ctx.arc(x2, y2, tipR, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(x2, y2, tipR * 0.78, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f0f9ff';
+      ctx.beginPath(); ctx.arc(x2, y2, tipR * 0.45, 0, Math.PI * 2); ctx.fill();
+      if (isCannon) {
+        // Pulsing elliptical shockwave rings down the Hydro Cannon!
+        ctx.strokeStyle = 'rgba(240, 249, 255, 0.85)'; ctx.lineWidth = 2.6 * sc;
+        for (let rIdx = 1; rIdx <= 3; rIdx++) {
+          const rt = ((rIdx / 3) + now * 0.004) % 1;
+          ctx.save();
+          ctx.translate(x1 + bdx * rt, y1 + bdy * rt);
+          ctx.rotate(Math.atan2(bdy, bdx));
+          ctx.beginPath();
+          ctx.ellipse(0, 0, bw * 0.24, bw * 0.78, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
     } else if (bm.vfx === 'ice_beam') {
       const ibw = (bm.width || 32) * (0.48 + 0.52 * ratio) * Math.min(sx, sy);
       ctx.strokeStyle = '#06b6d4';
@@ -1623,11 +1884,25 @@ function renderArena() {
     if (sl.isRing) {
       ctx.globalAlpha = ratio;
       const rad = sl.radius * (1.15 - ratio * 0.65);
-      ctx.strokeStyle = sl.color;
-      ctx.lineWidth = 8 * ratio * sx;
-      ctx.beginPath();
-      ctx.arc(sl.x * sx, sl.y * sy, rad * Math.min(sx, sy), 0, Math.PI * 2);
-      ctx.stroke();
+      if (sl.vfx === 'wol_splash_ring') {
+        const sc = Math.min(sx, sy);
+        ctx.save();
+        ctx.translate(sl.x * sx, sl.y * sy);
+        ctx.scale(1, 0.56);
+        ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 9 * ratio * sc;
+        ctx.beginPath(); ctx.arc(0, 0, rad * sc, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 5 * ratio * sc;
+        ctx.beginPath(); ctx.arc(0, 0, rad * sc, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#f0f9ff'; ctx.lineWidth = 2.5 * ratio * sc;
+        ctx.beginPath(); ctx.arc(0, 0, rad * 0.82 * sc, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.strokeStyle = sl.color;
+        ctx.lineWidth = 8 * ratio * sx;
+        ctx.beginPath();
+        ctx.arc(sl.x * sx, sl.y * sy, rad * Math.min(sx, sy), 0, Math.PI * 2);
+        ctx.stroke();
+      }
     } else {
       const vfxKey = slashVfxMap[sl.vfx] || 'slash';
       const vfx = getPmdVfx(vfxKey);
@@ -1674,26 +1949,72 @@ function renderArena() {
       ctx.arc(pr.x * sx, pr.y * sy, (prRad + 3.5) * sc, 0, Math.PI * 2);
       ctx.stroke();
     }
-    const vfxKey = pr.type === 'PSYCHIC' ? 'aura_sphere' : projVfxMap[pr.vfx];
-    const vfx = vfxKey ? getPmdVfx(vfxKey) : null;
-    if (vfx) {
-      const fIdx = Math.floor(now / 65) % vfx.frames;
-      const sz = Math.max(22, prRad * 2.0) * sc;
+    if (pr.vfx === 'wol_aqua_arc') {
+      // Wizard of Legend 3-Tone Cel-Shaded Crescent Water Blade Arc!
+      const ang = Math.atan2(pr.vy, pr.vx);
+      const rA = (prRad + 6) * sc;
+      const flip = pr.arcFlip || 1;
       ctx.translate(pr.x * sx, pr.y * sy);
-      ctx.rotate(Math.atan2(pr.vy, pr.vx));
-      if (pr.type === 'PSYCHIC') ctx.filter = 'hue-rotate(95deg) saturate(1.8) brightness(1.15)';
-      ctx.drawImage(vfx.img, fIdx * vfx.fw, 0, vfx.fw, vfx.fh, Math.round(-sz / 2), Math.round(-sz / 2), Math.round(sz), Math.round(sz));
+      ctx.rotate(ang);
+      ctx.scale(1, flip);
+      // Outer Abyssal Navy Outline
+      ctx.fillStyle = '#0369a1';
+      ctx.beginPath();
+      ctx.arc(0, 0, rA * 1.15, -1.18, 1.18);
+      ctx.arc(-rA * 0.42, 0, rA * 0.88, 1.02, -1.02, true);
+      ctx.closePath(); ctx.fill();
+      // Mid Cerulean Water Body
+      ctx.fillStyle = '#0ea5e9';
+      ctx.beginPath();
+      ctx.arc(rA * 0.05, 0, rA * 0.96, -1.06, 1.06);
+      ctx.arc(-rA * 0.34, 0, rA * 0.78, 0.92, -0.92, true);
+      ctx.closePath(); ctx.fill();
+      // Razor-Sharp Pure White Foam Leading Crest
+      ctx.strokeStyle = '#f0f9ff';
+      ctx.lineWidth = Math.max(2, 3.2 * sc);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(rA * 0.08, 0, rA * 0.92, -0.88, 0.88);
+      ctx.stroke();
+    } else if (pr.vfx === 'wol_bubble_orb') {
+      // Wizard of Legend Surging Bubble Sphere Finisher!
+      const rB = (prRad + 4) * sc;
+      const spin = now * 0.015;
+      ctx.translate(pr.x * sx, pr.y * sy);
+      ctx.fillStyle = '#0369a1';
+      ctx.beginPath(); ctx.arc(0, 0, rB * 1.14, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0ea5e9';
+      ctx.beginPath(); ctx.arc(0, 0, rB * 0.94, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(-rB * 0.16, -rB * 0.16, rB * 0.68, 0, Math.PI * 2); ctx.fill();
+      // Crisp white foam specular crescent + orbiting droplet arc
+      ctx.fillStyle = '#f0f9ff';
+      ctx.beginPath(); ctx.arc(-rB * 0.32, -rB * 0.32, rB * 0.28, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#f0f9ff'; ctx.lineWidth = 2.2 * sc;
+      ctx.beginPath(); ctx.arc(0, 0, rB * 1.24, spin, spin + 1.4); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, rB * 1.24, spin + Math.PI, spin + Math.PI + 1.1); ctx.stroke();
     } else {
-      ctx.fillStyle = pr.color;
-      ctx.shadowColor = pr.color;
-      ctx.shadowBlur = 10;
-      ctx.beginPath();
-      ctx.arc(pr.x * sx, pr.y * sy, prRad * sc, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(pr.x * sx, pr.y * sy, prRad * 0.45 * sc, 0, Math.PI * 2);
-      ctx.fill();
+      const vfxKey = pr.type === 'PSYCHIC' ? 'aura_sphere' : projVfxMap[pr.vfx];
+      const vfx = vfxKey ? getPmdVfx(vfxKey) : null;
+      if (vfx) {
+        const fIdx = Math.floor(now / 65) % vfx.frames;
+        const sz = Math.max(22, prRad * 2.0) * sc;
+        ctx.translate(pr.x * sx, pr.y * sy);
+        ctx.rotate(Math.atan2(pr.vy, pr.vx));
+        if (pr.type === 'PSYCHIC') ctx.filter = 'hue-rotate(95deg) saturate(1.8) brightness(1.15)';
+        ctx.drawImage(vfx.img, fIdx * vfx.fw, 0, vfx.fw, vfx.fh, Math.round(-sz / 2), Math.round(-sz / 2), Math.round(sz), Math.round(sz));
+      } else {
+        ctx.fillStyle = pr.color;
+        ctx.shadowColor = pr.color;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(pr.x * sx, pr.y * sy, prRad * sc, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(pr.x * sx, pr.y * sy, prRad * 0.45 * sc, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
   });
@@ -2565,6 +2886,46 @@ function renderArena() {
     ctx.restore();
   }
 
+  // Tekken-Style Live Frame-Data Micro-HUD Pill (Bottom-Left Screen Space)
+  if (p && p.hp > 0 && (p.frameHudTimer || 0) > 0 && state.settings.microHud !== false && state.koSlowMo <= 0) {
+    const fd = (typeof MOVE_FRAME_DATA !== 'undefined' && p.lastMoveKey) ? MOVE_FRAME_DATA[p.lastMoveKey] : null;
+    const adv = fd ? fd.adv : (p.lastFrameAdv || 0);
+    const advStr = adv > 0 ? `+${adv}f` : `${adv}f`;
+    const advCol = adv > 0 ? '#4ade80' : (adv === 0 ? '#facc15' : '#fb7185');
+    const phase = (p.moveState && p.moveState !== 'idle') ? p.moveState.toUpperCase() : (p.moveHitConfirmed ? 'HIT!' : 'READY');
+    const phaseCol = phase === 'STARTUP' ? '#facc15' : (phase === 'ACTIVE' ? '#38bdf8' : (phase === 'RECOVERY' ? '#fb7185' : '#4ade80'));
+    const px = 14, py = h - 46;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (p.frameHudTimer || 0) * 1.4);
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
+    ctx.strokeStyle = advCol;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(px, py, 204, 32, 8) : ctx.rect(px, py, 204, 32);
+    ctx.fill(); ctx.stroke();
+    ctx.font = '800 10px Inter, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText(fd ? fd.label : 'MOVE', px + 10, py + 14);
+    ctx.font = '900 11px monospace';
+    ctx.fillStyle = advCol;
+    ctx.fillText(advStr, px + 76, py + 14);
+    ctx.font = '800 9px Inter, sans-serif';
+    ctx.fillStyle = phaseCol;
+    ctx.fillText(phase, px + 120, py + 14);
+    // Tiny live phase progress bar
+    const prog = (p.moveState && p.moveState !== 'idle' && (p.stateMaxTimer || 0) > 0)
+      ? Math.max(0, Math.min(1, (p.stateTimer || 0) / p.stateMaxTimer))
+      : 0;
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+    ctx.fillRect(px + 10, py + 21, 184, 4);
+    if (prog > 0) {
+      ctx.fillStyle = phaseCol;
+      ctx.fillRect(px + 10, py + 21, Math.round(184 * prog), 4);
+    }
+    ctx.restore();
+  }
+
   // Arcade Live Combo Meter (Top-Left Screen Space)
   if (state.combo >= 2 && state.koSlowMo <= 0) {
     const pulseScale = 1 + (state.comboPulse || 0) * 0.28;
@@ -2661,7 +3022,12 @@ function renderArena() {
     for (let r = 0; r < GRID_ROWS; r += 2) {
       for (let c = 0; c < GRID_COLS; c += 2) {
         const k = state.grid[r][c].kind;
-        if (k === 'grass') ctx.fillStyle = '#14532d';
+        if (k === 'grass') ctx.fillStyle = '#2e7d47';
+        else if (k === 'ruin_border') ctx.fillStyle = '#64748b';
+        else if (k === 'flagstone') ctx.fillStyle = '#b5ab96';
+        else if (k === 'wet_stone') ctx.fillStyle = '#38bdf8';
+        else if (k === 'clover_bed') ctx.fillStyle = '#4cb062';
+        else if (k === 'starlight_clover') ctx.fillStyle = '#e879f9';
         else if (k === 'sand') ctx.fillStyle = '#b45309';
         else if (k === 'quicksand') ctx.fillStyle = '#78350f';
         else if (k === 'glass') ctx.fillStyle = '#fde047';
