@@ -927,11 +927,13 @@ function updateGame(rawDt) {
   const p = activePlayer();
   const e = activeEnemy();
 
-  // Contested PMD Pickups spawn & collection
-  state.pickupSpawnCd = (state.pickupSpawnCd || 10) - dt;
-  if (state.pickupSpawnCd <= 0) {
-    state.pickupSpawnCd = 11 + Math.random() * 4;
-    spawnArenaPickup();
+  // Pickups disabled in clean Boss Arena so bosses never get surprise Oran Berry heals
+  if (false) {
+    state.pickupSpawnCd = (state.pickupSpawnCd || 10) - dt;
+    if (state.pickupSpawnCd <= 0) {
+      state.pickupSpawnCd = 11 + Math.random() * 4;
+      spawnArenaPickup();
+    }
   }
   for (let i = (state.pickups ? state.pickups.length - 1 : -1); i >= 0; i--) {
     const it = state.pickups[i];

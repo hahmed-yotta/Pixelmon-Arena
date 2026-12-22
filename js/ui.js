@@ -848,8 +848,8 @@ function startBattle(keepGauntletSquad = false) {
       inst.boss = {
         phase: 1,
         state: 'COMBO',      // 'COMBO' | 'TELEGRAPH' | 'VULNERABLE' | 'STAGGERED' | 'RESET'
-        attacksLeft: 3,
-        timer: 0.75,
+        attacksLeft: 2,
+        timer: 1.0,
         staggerDmg: 0,
         staggerCap: Math.round(bossHp * 0.22),
         superArmor: true,

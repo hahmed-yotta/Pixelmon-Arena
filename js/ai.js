@@ -1,14 +1,14 @@
 // ==================== WIZARD OF LEGEND COUNCIL BOSS AI ====================
 
 function getBossPhaseConfig(phase, difficulty) {
-  const diffSpeed = difficulty === 'casual' ? 1.18 : (difficulty === 'ace' ? 0.88 : (difficulty === 'champion' ? 0.78 : 1.0));
+  const diffSpeed = difficulty === 'casual' ? 1.18 : (difficulty === 'ace' ? 0.90 : (difficulty === 'champion' ? 0.82 : 1.0));
   if (phase >= 3) {
-    return { attacks: 5, telegraph: 0.48 * diffSpeed, gap: 0.28 * diffSpeed, openDur: 1.60, ringCount: 3, dmgMult: 1.18 };
+    return { attacks: 3, telegraph: 0.68 * diffSpeed, gap: 0.65 * diffSpeed, openDur: 2.35, ringCount: 2, dmgMult: 1.15 };
   }
   if (phase === 2) {
-    return { attacks: 4, telegraph: 0.56 * diffSpeed, gap: 0.36 * diffSpeed, openDur: 1.90, ringCount: 2, dmgMult: 1.08 };
+    return { attacks: 3, telegraph: 0.78 * diffSpeed, gap: 0.80 * diffSpeed, openDur: 2.65, ringCount: 2, dmgMult: 1.08 };
   }
-  return { attacks: 3, telegraph: 0.64 * diffSpeed, gap: 0.44 * diffSpeed, openDur: 2.25, ringCount: 1, dmgMult: 1.0 };
+  return { attacks: 2, telegraph: 0.88 * diffSpeed, gap: 0.95 * diffSpeed, openDur: 3.00, ringCount: 1, dmgMult: 1.0 };
 }
 
 function pickBossPattern(e, phase) {
@@ -267,7 +267,7 @@ function updateEnemyAI(dt) {
     if (b.timer <= 0) {
       b.state = 'COMBO';
       b.attacksLeft = cfg.attacks;
-      b.timer = 0.45;
+      b.timer = 0.90;
       syncHUD();
     }
     return;

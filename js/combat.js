@@ -229,10 +229,10 @@ function getFighterHitbox(f) {
     const anim = animSet && (animSet.Idle || animSet.Walk);
     if (anim && anim.fh) frameH = anim.fh;
   }
-  const visH = frameH * 2.05 * loreSc;
+  const visH = frameH * 2.66 * loreSc;
   const footY = f.y + 5 - flyLift;
   const cy = footY - visH * 0.38;
-  const r = Math.max(17, Math.min(44, Math.round(visH * 0.28)));
+  const r = Math.max(20, Math.min(54, Math.round(visH * 0.28)));
   return { x: f.x, y: cy, r, footY, visH };
 }
 
@@ -698,7 +698,7 @@ function applyDamage(attacker, defender, baseDamage, moveType, isPlayerAttack, h
     if (!attacker.isMega) {
       attacker.megaCharge = Math.min(100, attacker.megaCharge + (heavy ? 10 : 6));
     }
-    if (!defender.isMega) {
+    if (!defender.isMega && !defender.boss) {
       const megaGain = superEff ? 28 : 10;
       defender.megaCharge = Math.min(100, defender.megaCharge + megaGain);
       if (superEff) {
@@ -885,10 +885,10 @@ function performMove1(actor, target, isPlayer) {
   sound.shoot();
 }
 
-function performMove2(actor, target, isPlayer) {
+function performMove2(actor, target, isPlayer, isEmpowered = false) {
   if (!actor || actor.cd2 > 0 || actor.hp <= 0 || state.koSlowMo > 0 || actor.paraStun > 0) return;
   const m = actor.move2;
-  const empMult = 1.0;
+  const empMult = isEmpowered ? 1.35 : 1.0;
   actor.cd2 = m.cd;
   actor.stealthBreakTimer = 1.6;
   actor.sprintTimer = 0;

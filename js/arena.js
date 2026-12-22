@@ -16,6 +16,31 @@ function buildArenaTerrain(arenaKey) {
   const rand = (a, b) => a + Math.random() * (b - a);
   const randInt = (a, b) => Math.floor(rand(a, b + 1));
 
+  // Clean, uncluttered green Boss Arena (no trees, tall grass, rocks, or stage clutter!)
+  for (let r = 0; r < GRID_ROWS; r++) {
+    const row = [];
+    for (let c = 0; c < GRID_COLS; c++) {
+      const seed = ((r * 73 + c * 37 + r * c * 13) & 255);
+      row.push({
+        kind: 'grass',
+        elev: 0, ramp: false,
+        timer: 0, spreadCd: 0, seed, flower: -1, tuft: false, vein: false
+      });
+    }
+    state.grid.push(row);
+  }
+  state.sidelineTrainers = [];
+  state.ambientPokemon = [];
+  state.ambientMotes = [];
+  state.windLanes = [];
+  state.footprints = [];
+  state.ripples = [];
+  state.weather = {
+    kind: 'clear', timer: 0, intensity: 0, flash: 0,
+    scores: { sun: 0, rain: 0, storm: 0, hail: 0, mist: 0, sandstorm: 0, starlight: 0, delta_wind: 0, spore_bloom: 0, eclipse: 0 }
+  };
+  return;
+
   const baseTileKind = arenaKey === 'verdant_plains' ? 'grass'
     : (arenaKey === 'glacial_cavern' ? 'snow'
     : (arenaKey === 'sunscorched_dunes' ? 'sand'

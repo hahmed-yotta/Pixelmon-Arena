@@ -1,7 +1,7 @@
 // ==================== TILE GRID & APP STATE ====================
 const TILE_SIZE = 32;
-const GRID_COLS = 88; // 2816px (~half area of 4096x2432 for tight, action-packed arenas!)
-const GRID_ROWS = 52; // 1664px
+const GRID_COLS = 40; // 1280px compact, focused Boss Arena
+const GRID_ROWS = 24; // 768px
 const BASE_VIEW_W = 800;
 const BASE_VIEW_H = 480;
 

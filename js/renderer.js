@@ -194,7 +194,7 @@ function drawPmdFighterOnCanvas(f, sx, sy) {
   const row = anim.rows >= 8 ? angleToPmdRow(f.faceAngle) : 0;
   const loreSc = (typeof getLoreScale === 'function') ? getLoreScale(f.dex, !!f.isMega, !!f.isDynamax) : (f.isMega ? 1.1 : 1.0);
   const sc = Math.min(sx, sy);
-  const baseScale = 2.05 * loreSc * sc;
+  const baseScale = 2.66 * loreSc * sc;
   // Expressive Idle breathing rhythm + snappy Attack/Charge squash & stretch!
   const idleBreath = (!f.moving && f.animState === 'Idle') ? Math.sin(performance.now() * 0.0055 + f.dex) * 0.032 : 0;
   const gmaxChubbyX = (f.isMega && f.isDynamax && f.id === 'pikachu') ? 1.18 : 1.0;
