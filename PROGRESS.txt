@@ -122,3 +122,4 @@ Plan file: brain/.../hit_combo_plan.md. Implemented in js/combat.js, engine.js, 
 - **Combat 2.0 Mechanics (`js/combat.js`, `js/ai.js`, `js/engine.js`, `js/renderer.js`)**:
   - Added **Shadow Step Perfect Dodge** (`50%` Dash CD refund + `+25%` Counter-Cast), **Council Boss Poise / Super-Armor Bar** (cracks into `VULNERABLE` on break, `2×` poise break on Counter-Hit), **Primer-Detonator Elemental Reactions** (`Vaporize +30%`, `Mind Melt +0.5s`, `Resonance Nova`), **Archetype Passives** (Blastoise `Shell Poise`, Deoxys `Forme-Shift Tempo`), and **On-Character Cancel Flash**.
 - **Workflow Rule**: Saved `GEMINI.md` enforcing Plan-First, Wait-for-Approval before any future game edits or pushes.
+- **Hotfix**: Fixed `ReferenceError: isHeavy is not defined` in `js/combat.js` (`applyDamage` lines 683 & 728 -> `heavy`) that crashed on hit.

@@ -680,7 +680,7 @@ function applyDamage(attacker, defender, baseDamage, moveType, isPlayerAttack, h
       state.hitstop = Math.max(state.hitstop || 0, 0.045);
       addAttackShake(6.2);
       addPopup(defender.x, defender.y - 84, '⚡ COUNTER! +25%', '#facc15', 1.0);
-    } else if (isHeavy || isUlt) {
+    } else if (heavy || isUlt) {
       state.hitstop = Math.max(state.hitstop || 0, 0.036);
       addAttackShake(isUlt ? 7.8 : 4.2);
     } else {
@@ -725,7 +725,7 @@ function applyDamage(attacker, defender, baseDamage, moveType, isPlayerAttack, h
       bossMult = 1.30;
     } else if (defender.boss.superArmor) {
       bossMult = 0.72;
-      const poiseHit = (isCounterHit ? 24 : 11) + (isHeavy ? 6 : 0) + (isUlt ? 16 : 0);
+      const poiseHit = (isCounterHit ? 24 : 11) + (heavy ? 6 : 0) + (isUlt ? 16 : 0);
       defender.boss.poise = Math.max(0, defender.boss.poise - poiseHit);
       if (defender.boss.poise <= 0) {
         defender.boss.state = 'VULNERABLE';
