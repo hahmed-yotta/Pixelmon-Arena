@@ -1,12 +1,39 @@
 // ==================== COMBAT, KNOCKBACK & 9 FIGHTING STYLES ====================
+function addAttackShake(mag, ang = null) {
+  if (state.settings && state.settings.screenShake === false) return;
+  state.shake = Math.max(state.shake || 0, mag);
+  if (ang !== null && ang !== undefined) {
+    state.shakeX = (state.shakeX || 0) - Math.cos(ang) * mag * 0.55;
+    state.shakeY = (state.shakeY || 0) - Math.sin(ang) * mag * 0.55;
+  }
+}
+
 function getAimAngle(actor, target, isPlayer) {
   if (!isPlayer && actor.aiAimAngle !== null && actor.aiAimAngle !== undefined) {
     return actor.aiAimAngle;
   }
+  const ahb = (typeof getFighterHitbox === 'function') ? getFighterHitbox(actor) : { x: actor.x, y: actor.y - 16 };
+  const hasTarget = !!(target && target.hp > 0);
+  const thb = hasTarget ? ((typeof getFighterHitbox === 'function') ? getFighterHitbox(target) : { x: target.x, y: target.y - 16 }) : null;
+  const targetAng = thb ? Math.atan2(thb.y - ahb.y, thb.x - ahb.x) : (actor.faceAngle || 0);
+
   if (isPlayer) {
     if (state.mouse && state.mouse.active && (performance.now() - state.mouse.lastMoveMs) < 4500) {
-      return Math.atan2(state.mouse.worldY - (actor.y - 14), state.mouse.worldX - actor.x);
+      const rawAng = Math.atan2(state.mouse.worldY - ahb.y, state.mouse.worldX - ahb.x);
+      if (thb) {
+        // Magnetic Soft-Lock Cone (±18°): gently snaps cursor aim onto enemy hitbox center!
+        let diff = targetAng - rawAng;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        if (Math.abs(diff) <= 0.314) {
+          const pull = 0.65 + 0.30 * (1 - Math.abs(diff) / 0.314);
+          return rawAng + diff * pull;
+        }
+      }
+      return rawAng;
     }
+    // Keyboard-only mode: always target the active enemy so you can kite/strafe without shooting backwards!
+    if (hasTarget) return targetAng;
     let ix = 0, iy = 0;
     if (state.keys['KeyW'] || state.keys['ArrowUp'] || state.touchDirs.up) iy -= 1;
     if (state.keys['KeyS'] || state.keys['ArrowDown'] || state.touchDirs.down) iy += 1;
@@ -14,7 +41,7 @@ function getAimAngle(actor, target, isPlayer) {
     if (state.keys['KeyD'] || state.keys['ArrowRight'] || state.touchDirs.right) ix += 1;
     if (ix !== 0 || iy !== 0) return Math.atan2(iy, ix);
   }
-  return Math.atan2(target.y - actor.y, target.x - actor.x);
+  return targetAng;
 }
 
 function moveFighterWithElevation(f, nextX, nextY) {
@@ -181,9 +208,13 @@ function triggerPerfectDodge(defender) {
   defender.ultCharge = Math.min(100, defender.ultCharge + 15);
   if (!defender.isMega) defender.megaCharge = Math.min(100, defender.megaCharge + 12);
   defender.cd1 = 0;
+  // Shadow Step: Refund 50% Dash CD & empower next cast (+25% Counter-Cast)!
+  if (defender.cdDash > 0) defender.cdDash *= 0.50;
+  defender.counterCastTimer = 2.2;
   state.hitstop = 0.05;
-  state.slowMoTimer = Math.max(state.slowMoTimer || 0, 0.20);
+  state.slowMoTimer = Math.max(state.slowMoTimer || 0, 0.16);
   state.camZoomPulse = Math.max(state.camZoomPulse || 0, 0.06);
+  addAttackShake(4.2);
   state.slashes.push({
     x: defender.x, y: defender.y - 12, angle: 0,
     radius: 56, color: '#fde047', vfx: 'perfect_dodge', life: 0.28, maxLife: 0.28, isRing: true
@@ -609,12 +640,55 @@ function applyDamage(attacker, defender, baseDamage, moveType, isPlayerAttack, h
   // Tekken-Style Counter-Hit Bonus (+25% dmg when catching Startup, Whiff Recovery, or Boss Telegraph/Vulnerable!)
   let isCounterHit = false;
   if (!isDoT && attacker) {
+    // Perfect Dodge Counter-Cast (+25% dmg on next cast!)
+    if ((attacker.counterCastTimer || 0) > 0) {
+      attacker.counterCastTimer = 0;
+      bonusAdd += 0.25;
+      addPopup(defender.x, defender.y - 96, '⚡ SHADOW COUNTER! +25%', '#fde047', 1.0);
+    }
+    // Deoxys Forme-Shift Tempo (+15% crit right after dashing!)
+    if (attacker.id === 'deoxys' && (attacker.deoxysTempoTimer || 0) > 0) {
+      bonusAdd += 0.15;
+    }
+    // Primer -> Detonator Elemental Reactions!
+    if (moveType === 'FIRE' && defender.statuses.soaked > 0) {
+      defender.statuses.soaked = 0;
+      bonusAdd += 0.30;
+      state.slashes.push({ x: defender.x, y: defender.y - 12, angle: 0, radius: 78, color: '#e2e8f0', vfx: 'mega_burst', life: 0.30, maxLife: 0.30, isRing: true });
+      recordReaction(defender.x, defender.y - 18, '💨 VAPORIZE! +30%', '#e2e8f0');
+    } else if (moveType === 'PSYCHIC' && defender.statuses.burn > 0) {
+      defender.statuses.burn = 0;
+      if (defender.boss && (defender.boss.state === 'VULNERABLE' || defender.boss.state === 'STAGGERED')) {
+        defender.boss.timer += 0.5;
+        if (defender.paraStun > 0) defender.paraStun += 0.5;
+      }
+      recordReaction(defender.x, defender.y - 18, '🧠 MIND MELT! +0.5s', '#f0abfc');
+    } else if (moveType === 'PSYCHIC' && defender.statuses.soaked > 0) {
+      defender.statuses.soaked = 0;
+      if (attacker.cd2 > 0) attacker.cd2 = Math.max(0, attacker.cd2 - (attacker.move2.cd || 5) * 0.15);
+      if (defender.boss && defender.boss.superArmor) {
+        defender.boss.poise = Math.max(0, (defender.boss.poise !== undefined ? defender.boss.poise : 100) - 24);
+      }
+      recordReaction(defender.x, defender.y - 18, '✨ RESONANCE NOVA!', '#67e8f9');
+    }
+
     const defInStartupOrWhiff = (defender.moveState === 'startup') || (defender.moveState === 'recovery' && !defender.moveHitConfirmed);
     const bossVulnerableCounter = !!(defender.boss && (defender.boss.state === 'TELEGRAPH' || defender.boss.state === 'VULNERABLE'));
     if (defInStartupOrWhiff || bossVulnerableCounter) {
       isCounterHit = true;
       bonusAdd += 0.25;
+      state.hitstop = Math.max(state.hitstop || 0, 0.045);
+      addAttackShake(6.2);
       addPopup(defender.x, defender.y - 84, '⚡ COUNTER! +25%', '#facc15', 1.0);
+    } else if (isHeavy || isUlt) {
+      state.hitstop = Math.max(state.hitstop || 0, 0.036);
+      addAttackShake(isUlt ? 7.8 : 4.2);
+    } else {
+      addAttackShake(1.8);
+    }
+    // Blastoise Passive Shell Poise: reduced damage & flinch immunity during Standard Hydro Pump startup!
+    if (defender.id === 'blastoise' && defender.moveState === 'startup' && defender.lastMoveKey === 'standard') {
+      defMult *= 0.65;
     }
     // Hit-Confirm Frame Advantage: Landing a hit shaves whiff recovery down to on-hit recovery!
     if (!attacker.boss && attacker.moveState && attacker.moveState !== 'idle' && !attacker.moveHitConfirmed) {
@@ -627,13 +701,15 @@ function applyDamage(attacker, defender, baseDamage, moveType, isPlayerAttack, h
     }
   }
 
-  // Council Boss State Modifiers (Super Armor chip vs Stagger Punish!)
+  // Council Boss State Modifiers (Super Armor Poise Bar vs Stagger Punish!)
   let bossMult = 1.0;
   if (defender.boss && !isDoT) {
+    if (defender.boss.poise === undefined) { defender.boss.poise = 100; defender.boss.maxPoise = 100; }
     if (defender.boss.state === 'VULNERABLE') {
       // Catching the Yellow-Flash opening immediately STAGGERS the boss!
       defender.boss.state = 'STAGGERED';
       defender.boss.superArmor = false;
+      defender.boss.poise = 0;
       defender.boss.timer = 2.6;
       defender.boss.staggerDmg = 0;
       defender.boss.yellowFlash = 0;
@@ -641,6 +717,7 @@ function applyDamage(attacker, defender, baseDamage, moveType, isPlayerAttack, h
       defender.stunTimer = 2.6;
       state.bossTelegraphs = [];
       state.hitstop = Math.max(state.hitstop, 0.08);
+      addAttackShake(7.5);
       sound.hit(true);
       addPopup(defender.x, defender.y - 74, '💥 GUARD BROKEN!', '#fde047', 1.1);
       bossMult = 1.30;
@@ -648,6 +725,19 @@ function applyDamage(attacker, defender, baseDamage, moveType, isPlayerAttack, h
       bossMult = 1.30;
     } else if (defender.boss.superArmor) {
       bossMult = 0.72;
+      const poiseHit = (isCounterHit ? 24 : 11) + (isHeavy ? 6 : 0) + (isUlt ? 16 : 0);
+      defender.boss.poise = Math.max(0, defender.boss.poise - poiseHit);
+      if (defender.boss.poise <= 0) {
+        defender.boss.state = 'VULNERABLE';
+        defender.boss.superArmor = false;
+        defender.boss.timer = 2.6;
+        defender.boss.yellowFlash = 0.9;
+        state.bossTelegraphs = [];
+        state.hitstop = Math.max(state.hitstop, 0.06);
+        addAttackShake(6.8);
+        sound.tone(980, 0.14, 'triangle', 0.09);
+        addPopup(defender.x, defender.y - 76, '⚡ ARMOR CRACKED!', '#fde047', 1.1);
+      }
     }
   }
 
@@ -864,7 +954,9 @@ const MOVE_FRAME_DATA = {
 };
 
 function canActorCastMove(actor, moveKind) {
-  if (!actor || actor.boss) return true; // Bosses use the Council Boss telegraph state machine
+  if (!actor || actor.hp <= 0) return false;
+  if (state.intro && state.intro.active) return false;
+  if (actor.boss) return true; // Bosses use the Council Boss telegraph state machine
   const ms = actor.moveState || 'idle';
   if (ms === 'idle') return true;
   // Never cancel during Startup or Active frames!
@@ -873,6 +965,8 @@ function canActorCastMove(actor, moveKind) {
   if (ms === 'recovery' && actor.moveHitConfirmed && (actor.lastMoveKey === 'basic1' || actor.lastMoveKey === 'basic2')) {
     const fd = MOVE_FRAME_DATA[actor.lastMoveKey];
     if ((moveKind === 'move1' || moveKind === 'move2') && actor.stateTimer <= (fd.recHit * 0.55) * FRAME_SEC) {
+      // On-Character Cancel Flash at caster's feet!
+      state.slashes.push({ x: actor.x, y: actor.y + 4, angle: 0, radius: 34, color: '#fef08a', vfx: 'blink', life: 0.16, maxLife: 0.16, isRing: true });
       return true;
     }
   }
@@ -958,13 +1052,15 @@ function executeMove1Cast(actor, target, isPlayer, step, isFinisher) {
   const sx = ahb.x + Math.cos(ang) * 24;
   const sy = ahb.y + Math.sin(ang) * 20;
 
+  const tempoSpdMult = (actor.id === 'deoxys' && (actor.deoxysTempoTimer || 0) > 0) ? 1.22 : 1.0;
   const fireBolt = (aOffset, boltDmg, boltRad, boltSpd, extra = {}) => {
     const a = ang + aOffset;
+    const finalSpd = boltSpd * tempoSpdMult;
     state.projectiles.push({
       ownerIsPlayer: isPlayer,
       x: sx, y: sy,
-      vx: Math.cos(a) * boltSpd,
-      vy: Math.sin(a) * boltSpd,
+      vx: Math.cos(a) * finalSpd,
+      vy: Math.sin(a) * finalSpd,
       radius: boltRad,
       damage: boltDmg,
       color: isFinisher ? '#fde047' : m.color,
@@ -972,24 +1068,37 @@ function executeMove1Cast(actor, target, isPlayer, step, isFinisher) {
       type: m.type,
       life: 1.05,
       heavy: isFinisher,
+      softHoming: 1.85,
       ...extra
     });
   };
 
-  if (isFinisher && actor.id === 'charizard') {
-    // Twin-Flare Finisher
-    fireBolt(-0.12, Math.round(dmg * 0.62), rad, spd * 1.05);
-    fireBolt(0.12, Math.round(dmg * 0.62), rad, spd * 1.05);
-  } else if (isFinisher && actor.id === 'deoxys') {
-    // Tri-Spread Cosmic Star
-    fireBolt(-0.18, Math.round(dmg * 0.48), rad * 0.9, spd * 1.08);
-    fireBolt(0, Math.round(dmg * 0.58), rad, spd * 1.12);
-    fireBolt(0.18, Math.round(dmg * 0.48), rad * 0.9, spd * 1.08);
-  } else if (isFinisher && actor.id === 'mewtwo') {
-    // Piercing Mind Lance
-    fireBolt(0, dmg, rad * 1.1, spd * 1.22, { pierce: true });
+  if (actor.id === 'charizard') {
+    // WoL Charizard: Hits 1-2 = Sweeping 3-Tone Flame Arcs, Hit 3 = Twin Fireball Nova!
+    if (isFinisher) {
+      fireBolt(-0.12, Math.round(dmg * 0.62), rad * 1.15, spd * 1.05, { vfx: 'wol_flame_nova', color: '#f97316' });
+      fireBolt(0.12, Math.round(dmg * 0.62), rad * 1.15, spd * 1.05, { vfx: 'wol_flame_nova', color: '#f97316' });
+    } else {
+      fireBolt(0, dmg, rad * 1.1, spd * 1.04, { vfx: 'wol_flame_arc', color: '#f97316', arcFlip: step === 1 ? -1 : 1 });
+    }
+  } else if (actor.id === 'deoxys') {
+    // WoL Deoxys: Hits 1-2 = DNA-Helix Cosmic Darts, Hit 3 = Tri-Spread Cosmic Star Prism!
+    if (isFinisher) {
+      fireBolt(-0.17, Math.round(dmg * 0.48), rad * 0.95, spd * 1.08, { vfx: 'wol_cosmic_star', color: '#fb7185' });
+      fireBolt(0, Math.round(dmg * 0.58), rad * 1.1, spd * 1.14, { vfx: 'wol_cosmic_star', color: '#fb7185' });
+      fireBolt(0.17, Math.round(dmg * 0.48), rad * 0.95, spd * 1.08, { vfx: 'wol_cosmic_star', color: '#fb7185' });
+    } else {
+      fireBolt(0, dmg, rad, spd * 1.06, { vfx: 'wol_cosmic_dart', color: '#fb7185' });
+    }
+  } else if (actor.id === 'mewtwo') {
+    // WoL Mewtwo: Hits 1-2 = Telekinetic Razor Needles, Hit 3 = Piercing Mind Lance!
+    if (isFinisher) {
+      fireBolt(0, dmg, rad * 1.15, spd * 1.24, { pierce: true, vfx: 'wol_mind_lance', color: '#c084fc' });
+    } else {
+      fireBolt(0, dmg, rad * 1.05, spd * 1.08, { vfx: 'wol_psy_needle', color: '#c084fc', arcFlip: step === 1 ? -1 : 1 });
+    }
   } else if (actor.id === 'blastoise') {
-    // WoL Blastoise: Hits 1-2 = Crescent Aqua Arcs, Hit 3 = Surging Bubble Sphere (+ splash ring & puddle!)
+    // WoL Blastoise: Hits 1-2 = Crescent Aqua Arcs, Hit 3 = Surging Bubble Sphere (+ splash ring & organic pool!)
     if (isFinisher) {
       fireBolt(0, dmg, rad * 1.35, spd * 0.92, { vfx: 'wol_bubble_orb', color: '#38bdf8', splashFinisher: true });
     } else {
@@ -1000,6 +1109,7 @@ function executeMove1Cast(actor, target, isPlayer, step, isFinisher) {
     fireBolt(0, dmg, rad, spd);
   }
 
+  addAttackShake(isFinisher ? 3.4 : 1.5, ang);
   spawnParticles(sx, sy, m.color, isFinisher ? 8 : 4, 130);
   sound.shoot();
 }
@@ -1243,6 +1353,7 @@ function executeMove2Cast(actor, target, isPlayer, isEmpowered = false) {
       // Muzzle mist-cone spray
       spawnParticles(x1, y1, '#f0f9ff', 8, 170);
     }
+    addAttackShake(4.4, lockAng);
     return;
   }
 
@@ -1250,15 +1361,21 @@ function executeMove2Cast(actor, target, isPlayer, isEmpowered = false) {
   const auraRatio = actor.id === 'lucario' ? (1 - actor.hp / actor.maxHp) : 0;
   const count = m.kind === 'cone' ? (m.count + (blazeBoost ? 2 : 0) + (isEmpowered ? 2 : 0)) : 1;
   const ahb2 = getFighterHitbox(actor);
+  const projVfx = (actor.id === 'charizard' && m.kind === 'cone')
+    ? 'wol_flame_arc'
+    : (actor.id === 'deoxys' && m.kind === 'projectile' ? 'wol_cosmic_orb' : m.vfx);
   sound.shoot();
+  addAttackShake(3.8, baseAng);
   for (let i = 0; i < count; i++) {
     const spread = count === 1 ? 0 : (i - (count - 1) / 2) * (blazeBoost ? 0.16 : 0.14);
     const ang = baseAng + spread;
     state.projectiles.push({
       ownerIsPlayer: isPlayer,
-      vfx: m.vfx,
+      vfx: projVfx,
       elev: getElevAt(actor.x, actor.y),
       homing: !!m.homing,
+      homingRate: m.homing ? 3.4 : 0,
+      softHoming: m.homing ? 0 : (m.kind === 'cone' ? 1.15 : 1.85),
       leavesPool: !!m.leavesPool,
       phaseRocks: !!m.phaseRocks,
       x: ahb2.x + Math.cos(ang) * (ahb2.r + 8),
@@ -1388,8 +1505,14 @@ function performQcfBeam(actor, target, isPlayer) {
 
 function performDash(actor, dx, dy) {
   if (actor.hp <= 0 || state.koSlowMo > 0 || actor.statuses.root > 0 || actor.paraStun > 0) return;
+  if (state.intro && state.intro.active) return;
   // Tekken Startup Commitment: cannot dash-cancel out of Startup frames (only out of Recovery!)
   if (!actor.boss && actor.moveState === 'startup') return;
+  if (!actor.boss && actor.moveState === 'recovery') {
+    // On-Character Dash-Cancel Flash!
+    state.slashes.push({ x: actor.x, y: actor.y + 4, angle: 0, radius: 38, color: '#f8fafc', vfx: 'blink', life: 0.18, maxLife: 0.18, isRing: true });
+  }
+  if (actor.id === 'deoxys') actor.deoxysTempoTimer = 0.65;
   if (actor.maxDashCharges > 1) {
     if (actor.dashCharges <= 0) return;
   } else if (actor.cdDash > 0) {

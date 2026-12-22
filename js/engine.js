@@ -87,6 +87,8 @@ function updateFighterState(f, dt, isPlayer) {
   }
 
   f.iframe = Math.max(0, f.iframe - dt);
+  if ((f.counterCastTimer || 0) > 0) f.counterCastTimer = Math.max(0, f.counterCastTimer - dt);
+  if ((f.deoxysTempoTimer || 0) > 0) f.deoxysTempoTimer = Math.max(0, f.deoxysTempoTimer - dt);
   f.hitFlash = Math.max(0, f.hitFlash - dt);
   f.lungeTimer = Math.max(0, f.lungeTimer - dt);
   f.stealthBreakTimer = Math.max(0, f.stealthBreakTimer - dt);
@@ -468,6 +470,20 @@ function updateEnvironment(dt) {
       if (bz.flareTimer > 0) bz.flareTimer = Math.max(0, bz.flareTimer - dt);
     });
   }
+  if (state.reflectingPools) {
+    state.reflectingPools.forEach(rp => {
+      if (rp.electrified > 0) rp.electrified = Math.max(0, rp.electrified - dt);
+      if (rp.steamCd > 0) rp.steamCd = Math.max(0, rp.steamCd - dt);
+    });
+  }
+  if (state.groundDecals) {
+    for (let i = state.groundDecals.length - 1; i >= 0; i--) {
+      const dec = state.groundDecals[i];
+      dec.life -= dt;
+      if (dec.electrified > 0) dec.electrified = Math.max(0, dec.electrified - dt);
+      if (dec.life <= 0) state.groundDecals.splice(i, 1);
+    }
+  }
   toIgnite.forEach(([r, c]) => {
     state.grid[r][c].kind = 'burning';
     state.grid[r][c].timer = 3.2;
@@ -683,6 +699,64 @@ function updateGame(rawDt) {
   state.shakeY = (state.shakeY || 0) * shakeDecay;
   state.camZoomPulse = Math.max(0, (state.camZoomPulse || 0) - rawDt * 0.32);
   state.flashAlpha = Math.max(0, state.flashAlpha - dt * 2.2);
+
+  // Pokéball Emerge + Arcade 3-2-1-GO! Battle Intro Sequence
+  if (state.intro) {
+    if (state.intro.active) {
+      state.intro.t += rawDt;
+      const pI = activePlayer(), eI = activeEnemy();
+      // Keep camera smoothly centered during intro
+      if (pI && eI) {
+        const midX = (pI.x + eI.x) * 0.5, midY = (pI.y + eI.y) * 0.5;
+        state.cam.x += (midX - state.cam.x) * Math.min(1, rawDt * 6);
+        state.cam.y += (midY - state.cam.y) * Math.min(1, rawDt * 6);
+      }
+      // Pop Pokéballs open at 0.55s with bright materialize burst!
+      if (!state.intro.ballPopped && state.intro.t >= 0.55) {
+        state.intro.ballPopped = true;
+        sound.tone(520, 0.08, 'triangle', 0.09, 980);
+        setTimeout(() => sound.tone(880, 0.12, 'sine', 0.08, 1320), 65);
+        [pI, eI].forEach(f => {
+          if (!f) return;
+          const col = (TYPE_COLORS[f.type] && TYPE_COLORS[f.type].hex) || '#f8fafc';
+          state.slashes.push({ x: f.x, y: f.y - 12, angle: 0, radius: 74, color: '#ffffff', vfx: 'blink', life: 0.34, maxLife: 0.34, isRing: true });
+          state.slashes.push({ x: f.x, y: f.y - 12, angle: 0, radius: 92, color: col, vfx: 'mega_burst', life: 0.38, maxLife: 0.38, isRing: true });
+          spawnParticles(f.x, f.y - 14, '#ffffff', 12, 180);
+          spawnParticles(f.x, f.y - 14, col, 10, 150);
+        });
+        state.flashAlpha = Math.max(state.flashAlpha, 0.28);
+        state.flashColor = '#ffffff';
+      }
+      // Arcade 3 - 2 - 1 countdown synth chimes
+      const countVal = state.intro.t >= 2.05 ? 1 : (state.intro.t >= 1.50 ? 2 : (state.intro.t >= 0.95 ? 3 : 4));
+      if (countVal < state.intro.lastCount) {
+        state.intro.lastCount = countVal;
+        const freqs = { 3: 523.25, 2: 587.33, 1: 659.25 };
+        sound.tone(freqs[countVal] || 523, 0.14, 'square', 0.06);
+      }
+      // Tick visual bursts (slashes & particles) while holding combat
+      for (let i = state.slashes.length - 1; i >= 0; i--) {
+        state.slashes[i].life -= rawDt;
+        if (state.slashes[i].life <= 0) state.slashes.splice(i, 1);
+      }
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx * rawDt; pt.y += pt.vy * rawDt; pt.life -= rawDt;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+      if (state.intro.t >= state.intro.dur) {
+        state.intro.active = false;
+        state.intro.goFade = 0.55;
+        sound.tone(783.99, 0.10, 'square', 0.08, 1046.5);
+        setTimeout(() => sound.tone(1046.5, 0.22, 'triangle', 0.09), 70);
+        state.camZoomPulse = 0.04;
+      }
+      return;
+    } else if (state.intro.goFade > 0) {
+      state.intro.goFade = Math.max(0, state.intro.goFade - rawDt);
+      if (state.intro.goFade <= 0) state.intro = null;
+    }
+  }
   state.tagCd = Math.max(0, state.tagCd - dt);
   state.assistCd = Math.max(0, (state.assistCd || 0) - dt);
   if (state.activeAssists && state.activeAssists.length > 0) {
@@ -1282,16 +1356,27 @@ function updateGame(rawDt) {
     const target = pr.ownerIsPlayer ? e : p;
     const attacker = pr.ownerIsPlayer ? p : e;
 
-    if (pr.homing && target.hp > 0) {
-      const desired = Math.atan2((target.y - 14) - pr.y, target.x - pr.x);
+    if ((pr.homing || pr.softHoming) && target && target.hp > 0) {
+      const thbH = (typeof getFighterHitbox === 'function') ? getFighterHitbox(target) : { x: target.x, y: target.y - 16 };
+      const desired = Math.atan2(thbH.y - pr.y, thbH.x - pr.x);
       const curAng = Math.atan2(pr.vy, pr.vx);
       const spd = Math.hypot(pr.vx, pr.vy);
       let diff = desired - curAng;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      const newAng = curAng + Math.max(-2.6 * dt, Math.min(2.6 * dt, diff));
-      pr.vx = Math.cos(newAng) * spd;
-      pr.vy = Math.sin(newAng) * spd;
+      const distT = Math.hypot(thbH.x - pr.x, thbH.y - pr.y);
+      if (pr.homing) {
+        const turnRate = pr.homingRate || 3.4;
+        const newAng = curAng + Math.max(-turnRate * dt, Math.min(turnRate * dt, diff));
+        pr.vx = Math.cos(newAng) * spd;
+        pr.vy = Math.sin(newAng) * spd;
+      } else if (pr.softHoming > 0 && Math.abs(diff) <= 0.84 && distT < 540) {
+        // Natural forward-cone soft homing (curves cleanly into strafing enemies without 180° loops!)
+        const turnRate = pr.softHoming;
+        const newAng = curAng + Math.max(-turnRate * dt, Math.min(turnRate * dt, diff));
+        pr.vx = Math.cos(newAng) * spd;
+        pr.vy = Math.sin(newAng) * spd;
+      }
     }
 
     const projSpdMult = (state.fieldEffect && state.fieldEffect.kind === 'gravity_inversion' && pr.ownerIsPlayer !== state.fieldEffect.ownerIsPlayer) ? 0.45 : 1.0;

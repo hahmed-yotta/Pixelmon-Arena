@@ -354,25 +354,27 @@ const PMD_MEGA_MANIFEST = {
               "hasSpriteSheet":  true,
               "anims":  {
                             "Idle":  {
-                                         "file":  "assets/pmd_mega/0006/Idle-Anim.png",
-                                         "fw":  48,
-                                         "fh":  56,
+                                         "file":  "assets/pmd_mega/0006/mega_Fly-Anim.png",
+                                         "fw":  56,
+                                         "fh":  72,
                                          "durations":  [
-                                                           15,
-                                                           15,
-                                                           15,
-                                                           15
+                                                           8,
+                                                           8,
+                                                           8,
+                                                           8,
+                                                           8
                                                        ]
                                      },
                             "Walk":  {
-                                         "file":  "assets/pmd_mega/0006/Walk-Anim.png",
-                                         "fw":  48,
-                                         "fh":  56,
+                                         "file":  "assets/pmd_mega/0006/mega_Fly-Anim.png",
+                                         "fw":  56,
+                                         "fh":  72,
                                          "durations":  [
-                                                           8,
-                                                           10,
-                                                           8,
-                                                           10
+                                                           6,
+                                                           6,
+                                                           6,
+                                                           6,
+                                                           6
                                                        ]
                                      },
                             "Attack":  {

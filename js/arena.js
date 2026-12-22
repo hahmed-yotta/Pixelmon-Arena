@@ -36,7 +36,7 @@ function buildArenaTerrain(arenaKey) {
     state.grid.push(row);
   }
 
-  // 1. Two Shallow Sunlit Reflecting Pools (symmetrical NW & SE, zero movement penalty!)
+  // 1. Two Organic Sunken Stone-Rimmed Reflecting Pools (symmetrical NW & SE, zero blocky squares!)
   const paintCleanFeature = (cx, cy, rx, ry, kind, permPool = false) => {
     for (let r = 2; r < GRID_ROWS - 2; r++) {
       for (let c = 2; c < GRID_COLS - 2; c++) {
@@ -51,8 +51,11 @@ function buildArenaTerrain(arenaKey) {
       }
     }
   };
-  paintCleanFeature(11, 6, 2.3, 1.8, 'puddle', true);
-  paintCleanFeature(28, 17, 2.3, 1.8, 'puddle', true);
+  state.reflectingPools = [
+    { x: 11 * TILE_SIZE, y: 6 * TILE_SIZE, rx: 74, ry: 48, electrified: 0, steamCd: 0 },
+    { x: 28 * TILE_SIZE, y: 17 * TILE_SIZE, rx: 74, ry: 48, electrified: 0, steamCd: 0 }
+  ];
+  state.groundDecals = [];
 
   // 2. Four Dewy Clover / Wildflower Patches (flat, low-profile sunlit flower beds)
   paintCleanFeature(10, 17, 2.4, 1.8, 'clover_bed', false);
@@ -861,6 +864,31 @@ function recordReaction(x, y, label, color) {
 }
 
 // Core Elemental Chemistry Engine
+function spawnGroundDecal(x, y, kind, radius = 34, life = 5.5) {
+  if (!state.groundDecals) state.groundDecals = [];
+  // Merge into nearby same-kind decal to keep the floor clean and organic!
+  for (let i = 0; i < state.groundDecals.length; i++) {
+    const d = state.groundDecals[i];
+    if (d.kind === kind && Math.hypot(d.x - x, d.y - y) < Math.max(36, radius * 0.85)) {
+      d.life = Math.max(d.life, life);
+      d.maxLife = Math.max(d.maxLife, life);
+      d.r = Math.min(58, Math.max(d.r, radius * 1.05));
+      return d;
+    }
+  }
+  if (state.groundDecals.length >= 12) state.groundDecals.shift();
+  const dec = {
+    x, y, kind,
+    r: Math.max(22, Math.min(54, radius)),
+    rot: Math.random() * Math.PI,
+    seed: Math.floor(Math.random() * 1000),
+    life, maxLife: life,
+    electrified: 0
+  };
+  state.groundDecals.push(dec);
+  return dec;
+}
+
 function applyElementToTerrain(x, y, element, ownerIsPlayer, radius = 36) {
   const minC = Math.max(0, Math.floor((x - radius) / TILE_SIZE));
   const maxC = Math.min(GRID_COLS - 1, Math.floor((x + radius) / TILE_SIZE));
@@ -915,6 +943,62 @@ function applyElementToTerrain(x, y, element, ownerIsPlayer, radius = 36) {
         }
       }
     });
+  }
+
+  // 0c. Organic Reflecting Pools & Ground Decals Chemistry (Zero blocky square tiles!)
+  if (state.reflectingPools && state.reflectingPools.length > 0) {
+    state.reflectingPools.forEach(rp => {
+      const normDist = Math.hypot((x - rp.x) / (rp.rx + radius * 0.7), (y - rp.y) / (rp.ry + radius * 0.7));
+      if (normDist > 1.0) return;
+      if (element === 'FIRE' && (rp.steamCd || 0) <= 0 && !madeSteam) {
+        madeSteam = true;
+        rp.steamCd = 1.6;
+        state.slashes.push({ x: rp.x, y: rp.y, angle: 0, radius: 92, color: '#e2e8f0', vfx: 'mega_burst', life: 0.34, maxLife: 0.34, isRing: true });
+        recordReaction(rp.x, rp.y - 10, '☁️ STEAM BURST!', '#e2e8f0');
+        const caster = ownerIsPlayer ? activePlayer() : activeEnemy();
+        const tgt = ownerIsPlayer ? activeEnemy() : activePlayer();
+        if (tgt && tgt.hp > 0 && Math.hypot(tgt.x - rp.x, tgt.y - rp.y) <= 105) {
+          applyDamage(caster, tgt, 12, 'FIRE', ownerIsPlayer, false, true);
+        }
+      } else if (element === 'ELECTRIC') {
+        rp.electrified = 4.0;
+        electrifiedWater = true;
+      }
+    });
+  }
+  if (state.groundDecals && state.groundDecals.length > 0) {
+    for (let i = state.groundDecals.length - 1; i >= 0; i--) {
+      const dec = state.groundDecals[i];
+      if (Math.hypot(dec.x - x, dec.y - y) > dec.r + radius * 0.85) continue;
+      if (element === 'FIRE' && dec.kind === 'water') {
+        state.groundDecals.splice(i, 1);
+        if (!madeSteam) {
+          madeSteam = true;
+          state.slashes.push({ x: dec.x, y: dec.y, angle: 0, radius: 82, color: '#e2e8f0', vfx: 'mega_burst', life: 0.30, maxLife: 0.30, isRing: true });
+          recordReaction(dec.x, dec.y, '☁️ STEAM BURST!', '#e2e8f0');
+          const caster = ownerIsPlayer ? activePlayer() : activeEnemy();
+          const tgt = ownerIsPlayer ? activeEnemy() : activePlayer();
+          if (tgt && tgt.hp > 0 && Math.hypot(tgt.x - dec.x, tgt.y - dec.y) <= 90) {
+            applyDamage(caster, tgt, 10, 'FIRE', ownerIsPlayer, false, true);
+          }
+        }
+      } else if (element === 'WATER' && dec.kind === 'scorch') {
+        state.groundDecals.splice(i, 1);
+        if (!madeSteam) {
+          madeSteam = true;
+          state.slashes.push({ x: dec.x, y: dec.y, angle: 0, radius: 68, color: '#e2e8f0', vfx: 'mega_burst', life: 0.28, maxLife: 0.28, isRing: true });
+        }
+      } else if (element === 'ELECTRIC' && dec.kind === 'water') {
+        dec.electrified = 4.0;
+        electrifiedWater = true;
+      }
+    }
+  }
+  // Spawn subtle organic scorch/water decal on grass/flagstone instead of square tiles!
+  if (element === 'FIRE' && radius >= 22) {
+    spawnGroundDecal(x, y, 'scorch', Math.min(44, radius * 0.85), 4.6);
+  } else if (element === 'WATER' && radius >= 22) {
+    spawnGroundDecal(x, y, 'water', Math.min(46, radius * 0.90), 6.0);
   }
 
   // 1. Check interaction with existing Clouds first
@@ -999,22 +1083,12 @@ function applyElementToTerrain(x, y, element, ownerIsPlayer, radius = 36) {
       if (t.kind === 'ruin_border') continue;
 
       if (element === 'FIRE') {
-        if (t.kind === 'grass' || t.kind === 'tall_grass' || t.kind === 'clover_bed' || t.kind === 'starlight_clover') {
-          const wasClover = t.kind === 'clover_bed' || t.kind === 'starlight_clover';
-          t.kind = 'burning';
-          t.timer = wasClover ? 4.8 : 4.2;
-          t.spreadCd = 1.05;
-        } else if (t.kind === 'flagstone' || t.kind === 'wet_stone') {
-          t.kind = 'scorched';
-          t.timer = 6.5;
-        } else if (t.kind === 'puddle' || t.kind === 'electrified') {
+        if (t.kind === 'puddle' || t.kind === 'electrified') {
           if (!t.permanentPool) t.kind = t.baseKind === 'flagstone' ? 'flagstone' : 'grass';
           if (!madeSteam) {
             madeSteam = true;
-            spawnCloud(tx, ty, 'steam', ownerIsPlayer);
             state.slashes.push({ x: tx, y: ty, angle: 0, radius: 85, color: '#e2e8f0', vfx: 'mega_burst', life: 0.32, maxLife: 0.32, isRing: true });
             recordReaction(tx, ty, '☁️ STEAM BURST!', '#e2e8f0');
-            // Brief AoE scalding steam burst damage!
             const caster = ownerIsPlayer ? activePlayer() : activeEnemy();
             const tgt = ownerIsPlayer ? activeEnemy() : activePlayer();
             if (tgt && tgt.hp > 0 && Math.hypot(tgt.x - tx, tgt.y - ty) <= 90) {
@@ -1072,10 +1146,10 @@ function applyElementToTerrain(x, y, element, ownerIsPlayer, radius = 36) {
             caster.hp = Math.min(caster.maxHp, caster.hp + 4);
             recordReaction(tx, ty, '💧 SOOTHING DEW +4', '#6ee7b7');
           }
-        } else if (t.kind === 'grass' || t.kind === 'stone' || t.kind === 'rubble' || t.kind === 'quicksand') {
-          if (t.kind === 'quicksand') recordReaction(tx, ty, '💧 OASIS BLOOM!', '#38bdf8');
-          t.kind = 'puddle';
-          t.timer = 8.5;
+        } else if (t.kind === 'quicksand') {
+          recordReaction(tx, ty, '💧 OASIS BLOOM!', '#38bdf8');
+          t.kind = 'grass';
+          t.timer = 0;
         } else if (t.kind === 'magma' && !cooledMagma) {
           cooledMagma = true;
           t.kind = 'stone';

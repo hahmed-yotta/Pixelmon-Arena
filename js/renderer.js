@@ -49,7 +49,7 @@ function drawPixelArtMegaOnCanvas(f, img, sx, sy, isDynamax) {
   else if (f.iframe > 0) ctx.globalAlpha = 0.52;
   else if (f.stealthed) ctx.globalAlpha = 0.38;
 
-  if (f.hitFlash > 0) ctx.filter = 'brightness(3.2) contrast(1.4)';
+  if (f.hitFlash > 0 || introFlash) ctx.filter = 'brightness(3.2) contrast(1.4)';
   else if (isDynamax) ctx.filter = 'drop-shadow(0 0 14px #f43f5e) saturate(1.22)';
   else ctx.filter = `drop-shadow(0 0 11px ${(f.mega && f.mega.aura) || '#f0abfc'}) saturate(1.18)`;
 
@@ -195,6 +195,15 @@ function drawPmdFighterOnCanvas(f, sx, sy) {
   const loreSc = (typeof getLoreScale === 'function') ? getLoreScale(f.dex, !!f.isMega, !!f.isDynamax) : (f.isMega ? 1.1 : 1.0);
   const sc = Math.min(sx, sy);
   const baseScale = 2.66 * loreSc * sc;
+  // Pokéball Emerge Intro Materialization Scale!
+  let introScale = 1.0;
+  let introFlash = false;
+  if (state.intro && state.intro.active) {
+    if (state.intro.t < 0.55) return true; // Still inside Pokéball!
+    const emProg = Math.min(1, (state.intro.t - 0.55) / 0.38);
+    introScale = 0.2 + 0.8 * (1 - Math.pow(1 - emProg, 3));
+    introFlash = emProg < 0.55;
+  }
   // Expressive Idle breathing rhythm + snappy Attack/Charge squash & stretch + Heavy Tank stomp weight!
   const isHeavyTank = !!(f.isHeavy || f.style === 'juggernaut' || f.id === 'blastoise');
   const idleBreath = (!f.moving && f.animState === 'Idle') ? Math.sin(performance.now() * 0.0055 + f.dex) * 0.032 : 0;
@@ -204,8 +213,8 @@ function drawPmdFighterOnCanvas(f, sx, sy) {
   const flyLift = (f.dashFlying ? 14 : (f.isFlying ? 10 : 0)) + elevLift + airLift;
   const groundedWalk = !f.isFlying && !f.dashFlying && airLift <= 0 && f.moving && f.animState === 'Walk';
   const heavyStomp = (groundedWalk && isHeavyTank) ? Math.pow(Math.abs(Math.cos(f.animTime * 6.5)), 3) : 0;
-  const stretchX = ((f.lungeTimer > 0 ? 1.14 : (f.chargingHeavy && f.heavyChargeTimer > 0.12 ? 0.92 : 1.0)) - idleBreath * 0.6 + heavyStomp * 0.045) * gmaxChubbyX;
-  const stretchY = (f.lungeTimer > 0 ? 0.92 : (f.chargingHeavy && f.heavyChargeTimer > 0.12 ? 1.08 : 1.0)) + idleBreath - heavyStomp * 0.045;
+  const stretchX = ((f.lungeTimer > 0 ? 1.14 : (f.chargingHeavy && f.heavyChargeTimer > 0.12 ? 0.92 : 1.0)) - idleBreath * 0.6 + heavyStomp * 0.045) * gmaxChubbyX * introScale;
+  const stretchY = ((f.lungeTimer > 0 ? 0.92 : (f.chargingHeavy && f.heavyChargeTimer > 0.12 ? 1.08 : 1.0)) + idleBreath - heavyStomp * 0.045) * introScale;
   const dw = anim.fw * baseScale * stretchX;
   const dh = anim.fh * baseScale * stretchY;
 
@@ -242,7 +251,7 @@ function drawPmdFighterOnCanvas(f, sx, sy) {
   else if (f.iframe > 0) ctx.globalAlpha = 0.52;
   else if (f.stealthed) ctx.globalAlpha = 0.38;
 
-  if (f.hitFlash > 0) ctx.filter = 'brightness(3.2) contrast(1.4)';
+  if (f.hitFlash > 0 || introFlash) ctx.filter = 'brightness(3.2) contrast(1.4)';
   else if (f.isShiny) ctx.filter = 'hue-rotate(38deg) saturate(1.25)';
 
   ctx.drawImage(
@@ -893,6 +902,105 @@ function renderArena() {
     ctx.lineWidth = 1.6 * scSoS;
     ctx.beginPath(); ctx.ellipse(pcx, pcy, 54 * sx, 38 * sy, 0, 0, Math.PI * 2); ctx.stroke();
 
+    // Organic Sunken Stone-Rimmed Reflecting Basins (Sea of Stars style — zero square edges!)
+    if (state.reflectingPools && state.reflectingPools.length > 0) {
+      state.reflectingPools.forEach(rp => {
+        const px = rp.x * sx, py = rp.y * sy;
+        const rx = rp.rx * sx, ry = rp.ry * sy;
+        // Mossy limestone outer lip
+        ctx.fillStyle = '#475569';
+        ctx.beginPath(); ctx.ellipse(px, py + 2 * scSoS, rx + 7 * scSoS, ry + 6 * scSoS, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#64748b';
+        ctx.beginPath(); ctx.ellipse(px, py, rx + 5 * scSoS, ry + 4 * scSoS, 0, 0, Math.PI * 2); ctx.fill();
+        // Translucent sunlit cerulean basin gradient
+        const pGrad = ctx.createRadialGradient(px - rx * 0.18, py - ry * 0.18, rx * 0.08, px, py, rx);
+        if (rp.electrified > 0) {
+          pGrad.addColorStop(0, '#38bdf8');
+          pGrad.addColorStop(0.7, '#0284c7');
+          pGrad.addColorStop(1, '#0c4a6e');
+        } else {
+          pGrad.addColorStop(0, '#38bdf8');
+          pGrad.addColorStop(0.62, '#0ea5e9');
+          pGrad.addColorStop(1, '#0369a1');
+        }
+        ctx.fillStyle = pGrad;
+        ctx.beginPath(); ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        // Subtle submerged river pebbles
+        ctx.fillStyle = 'rgba(12, 74, 110, 0.38)';
+        ctx.beginPath(); ctx.ellipse(px - rx * 0.32, py + ry * 0.18, 8 * scSoS, 4.5 * scSoS, 0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(px + rx * 0.26, py - ry * 0.22, 6 * scSoS, 3.5 * scSoS, -0.3, 0, Math.PI * 2); ctx.fill();
+        // Soft animated sky-shimmer caustic arcs
+        const shimOff = Math.sin(now * 0.0022 + rp.x) * 8 * scSoS;
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.42)';
+        ctx.lineWidth = 2.0 * scSoS;
+        ctx.beginPath();
+        ctx.ellipse(px - rx * 0.16 + shimOff, py - ry * 0.24, rx * 0.34, ry * 0.14, -0.18, Math.PI * 1.05, Math.PI * 1.85);
+        ctx.stroke();
+        // Crisp shallow shoreline highlight
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+        ctx.lineWidth = 1.6 * scSoS;
+        ctx.beginPath(); ctx.ellipse(px, py, rx - 1.5 * scSoS, ry - 1.5 * scSoS, 0, 0, Math.PI * 2); ctx.stroke();
+        if (rp.electrified > 0) {
+          ctx.strokeStyle = Math.floor(now / 70) % 2 === 0 ? '#fef08a' : '#7dd3fc';
+          ctx.lineWidth = 2.2 * scSoS;
+          ctx.beginPath();
+          ctx.moveTo(px - rx * 0.5, py); ctx.lineTo(px - rx * 0.1, py - ry * 0.3); ctx.lineTo(px + rx * 0.2, py + ry * 0.2); ctx.lineTo(px + rx * 0.55, py - ry * 0.1);
+          ctx.stroke();
+        }
+      });
+    }
+
+    // Organic Elemental Ground Decals (Soft water pools & subtle scorch rings — zero blocky square tiles!)
+    if (state.groundDecals && state.groundDecals.length > 0) {
+      state.groundDecals.forEach(dec => {
+        const alpha = Math.min(1, dec.life / Math.min(1.4, dec.maxLife));
+        const dx = dec.x * sx, dy = dec.y * sy;
+        const dr = dec.r * scSoS;
+        ctx.save();
+        ctx.translate(dx, dy);
+        ctx.rotate(dec.rot * 0.35);
+        if (dec.kind === 'water') {
+          // Translucent multi-lobed cerulean water pool (grass subtly shows through!)
+          ctx.globalAlpha = 0.36 * alpha;
+          ctx.fillStyle = dec.electrified > 0 ? '#0284c7' : '#0ea5e9';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, dr, dr * 0.64, 0, 0, Math.PI * 2);
+          ctx.ellipse(dr * 0.38, dr * 0.12, dr * 0.52, dr * 0.34, 0.25, 0, Math.PI * 2);
+          ctx.ellipse(-dr * 0.35, -dr * 0.08, dr * 0.48, dr * 0.32, -0.2, 0, Math.PI * 2);
+          ctx.fill();
+          // Crisp 2-tone foam rim & animated ripple
+          ctx.globalAlpha = 0.50 * alpha;
+          ctx.strokeStyle = dec.electrified > 0 ? '#fef08a' : '#bae6fd';
+          ctx.lineWidth = 1.6 * scSoS;
+          ctx.beginPath(); ctx.ellipse(0, 0, dr * 0.92, dr * 0.58, 0, 0, Math.PI * 2); ctx.stroke();
+          const rip = ((now * 0.0016 + dec.seed) % 1);
+          ctx.globalAlpha = 0.32 * alpha * (1 - rip);
+          ctx.strokeStyle = '#f0f9ff';
+          ctx.lineWidth = 1.2 * scSoS;
+          ctx.beginPath(); ctx.ellipse(0, 0, dr * (0.25 + rip * 0.58), dr * (0.16 + rip * 0.36), 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (dec.kind === 'scorch') {
+          // Soft radial charred earth scorch ring + subtle glowing ember hairline cracks (no noisy square flames!)
+          ctx.globalAlpha = 0.44 * alpha;
+          const sGrad = ctx.createRadialGradient(0, 0, dr * 0.1, 0, 0, dr);
+          sGrad.addColorStop(0, '#1c120d');
+          sGrad.addColorStop(0.68, 'rgba(41, 24, 16, 0.72)');
+          sGrad.addColorStop(1, 'rgba(41, 24, 16, 0)');
+          ctx.fillStyle = sGrad;
+          ctx.beginPath(); ctx.ellipse(0, 0, dr, dr * 0.66, 0, 0, Math.PI * 2); ctx.fill();
+          // Glowing ember cracks
+          const emberPulse = 0.55 + 0.45 * Math.sin(now * 0.008 + dec.seed);
+          ctx.globalAlpha = 0.55 * alpha * emberPulse;
+          ctx.strokeStyle = '#fb923c';
+          ctx.lineWidth = 1.4 * scSoS;
+          ctx.beginPath();
+          ctx.moveTo(-dr * 0.38, -dr * 0.06); ctx.lineTo(0, dr * 0.04); ctx.lineTo(dr * 0.34, -dr * 0.10);
+          ctx.moveTo(0, dr * 0.04); ctx.lineTo(dr * 0.14, dr * 0.24);
+          ctx.stroke();
+        }
+        ctx.restore();
+      });
+    }
+
     // Ancient Mossy Floor Runestones (Flat Solstice Pads)
     if (state.runestones && state.runestones.length > 0) {
       state.runestones.forEach(rs => {
@@ -1455,6 +1563,18 @@ function renderArena() {
     ctx.ellipse(f.x * sx, (f.y + 4) * sy, 26 * shScale * sx, 11 * shScale * sy, 0, 0, Math.PI * 2);
     ctx.stroke();
 
+    // Council Boss Poise / Super-Armor Bar directly under the Boss shadow!
+    if (!isPlayer && f.boss && f.boss.superArmor) {
+      const pMax = f.boss.maxPoise || 100;
+      const pVal = Math.max(0, Math.min(pMax, f.boss.poise !== undefined ? f.boss.poise : pMax));
+      const bw = 54 * sx, bh = 5.5 * sy;
+      const bx = f.x * sx - bw * 0.5, by = (f.y + 18) * sy;
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
+      ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+      ctx.fillStyle = pVal / pMax < 0.35 ? '#fb7185' : '#facc15';
+      ctx.fillRect(bx, by, bw * (pVal / pMax), bh);
+    }
+
     if (f.telegraphTimer > 0) {
       ctx.strokeStyle = f.telegraphKind === 'ult' ? '#facc15' : '#fb7185';
       ctx.lineWidth = 3;
@@ -1999,6 +2119,86 @@ function renderArena() {
       ctx.strokeStyle = '#f0f9ff'; ctx.lineWidth = 2.2 * sc;
       ctx.beginPath(); ctx.arc(0, 0, rB * 1.24, spin, spin + 1.4); ctx.stroke();
       ctx.beginPath(); ctx.arc(0, 0, rB * 1.24, spin + Math.PI, spin + Math.PI + 1.1); ctx.stroke();
+    } else if (pr.vfx === 'wol_flame_arc') {
+      // Wizard of Legend 3-Tone Cel-Shaded Sweeping Crescent Flame Wave!
+      const ang = Math.atan2(pr.vy, pr.vx);
+      const rF = (prRad + 6) * sc;
+      const flip = pr.arcFlip || 1;
+      ctx.translate(pr.x * sx, pr.y * sy);
+      ctx.rotate(ang);
+      ctx.scale(1, flip);
+      ctx.fillStyle = '#7c2d12';
+      ctx.beginPath();
+      ctx.arc(0, 0, rF * 1.16, -1.16, 1.16);
+      ctx.arc(-rF * 0.44, 0, rF * 0.86, 1.0, -1.0, true);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.arc(rF * 0.06, 0, rF * 0.96, -1.04, 1.04);
+      ctx.arc(-rF * 0.34, 0, rF * 0.76, 0.90, -0.90, true);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = Math.max(2, 3.0 * sc);
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(rF * 0.1, 0, rF * 0.9, -0.82, 0.82); ctx.stroke();
+    } else if (pr.vfx === 'wol_flame_nova') {
+      // WoL Charizard Finisher: 3-Tone Cel-Shaded Fireball Nova!
+      const ang = Math.atan2(pr.vy, pr.vx);
+      const rN = (prRad + 4) * sc;
+      ctx.translate(pr.x * sx, pr.y * sy);
+      ctx.rotate(ang);
+      ctx.fillStyle = '#7c2d12';
+      ctx.beginPath(); ctx.ellipse(-rN * 0.25, 0, rN * 1.45, rN * 0.96, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath(); ctx.ellipse(-rN * 0.12, 0, rN * 1.18, rN * 0.78, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.arc(rN * 0.18, 0, rN * 0.48, 0, Math.PI * 2); ctx.fill();
+    } else if (pr.vfx === 'wol_psy_needle' || pr.vfx === 'wol_mind_lance') {
+      // WoL Mewtwo: Razor Telekinetic Needle & Piercing Mind Lance!
+      const ang = Math.atan2(pr.vy, pr.vx);
+      const isLance = pr.vfx === 'wol_mind_lance';
+      const rP = (prRad + (isLance ? 8 : 4)) * sc;
+      ctx.translate(pr.x * sx, pr.y * sy);
+      ctx.rotate(ang);
+      ctx.fillStyle = '#581c87';
+      ctx.beginPath();
+      ctx.moveTo(rP * 1.55, 0); ctx.lineTo(-rP * 0.4, -rP * 0.68); ctx.lineTo(-rP * 1.35, 0); ctx.lineTo(-rP * 0.4, rP * 0.68);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#c084fc';
+      ctx.beginPath();
+      ctx.moveTo(rP * 1.32, 0); ctx.lineTo(-rP * 0.32, -rP * 0.46); ctx.lineTo(-rP * 1.05, 0); ctx.lineTo(-rP * 0.32, rP * 0.46);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fdf4ff';
+      ctx.beginPath();
+      ctx.moveTo(rP * 0.95, 0); ctx.lineTo(-rP * 0.15, -rP * 0.18); ctx.lineTo(-rP * 0.65, 0); ctx.lineTo(-rP * 0.15, rP * 0.18);
+      ctx.closePath(); ctx.fill();
+      if (isLance) {
+        ctx.strokeStyle = '#f0abfc'; ctx.lineWidth = 2 * sc;
+        ctx.beginPath(); ctx.ellipse(-rP * 0.5, 0, rP * 0.25, rP * 0.72, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+    } else if (pr.vfx === 'wol_cosmic_dart' || pr.vfx === 'wol_cosmic_star' || pr.vfx === 'wol_cosmic_orb') {
+      // WoL Deoxys: Crystalline Crimson-Cyan DNA Cosmic Projectiles!
+      const ang = Math.atan2(pr.vy, pr.vx);
+      const rC = (prRad + 4) * sc;
+      ctx.translate(pr.x * sx, pr.y * sy);
+      if (pr.vfx === 'wol_cosmic_orb') {
+        const spin = now * 0.012;
+        ctx.fillStyle = '#881337'; ctx.beginPath(); ctx.arc(0, 0, rC * 1.18, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.arc(0, 0, rC * 0.92, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#67e8f9'; ctx.beginPath(); ctx.arc(0, 0, rC * 0.46, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#67e8f9'; ctx.lineWidth = 2.2 * sc;
+        ctx.beginPath(); ctx.ellipse(0, 0, rC * 1.38, rC * 0.52, spin, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#fda4af';
+        ctx.beginPath(); ctx.ellipse(0, 0, rC * 1.38, rC * 0.52, -spin, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.rotate(ang);
+        ctx.fillStyle = '#881337';
+        ctx.beginPath(); ctx.moveTo(rC * 1.35, 0); ctx.lineTo(0, -rC * 0.72); ctx.lineTo(-rC * 1.1, 0); ctx.lineTo(0, rC * 0.72); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath(); ctx.moveTo(rC * 1.08, 0); ctx.lineTo(0, -rC * 0.48); ctx.lineTo(-rC * 0.82, 0); ctx.lineTo(0, rC * 0.48); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#67e8f9';
+        ctx.beginPath(); ctx.arc(rC * 0.15, 0, rC * 0.28, 0, Math.PI * 2); ctx.fill();
+      }
     } else {
       const vfxKey = pr.type === 'PSYCHIC' ? 'aura_sphere' : projVfxMap[pr.vfx];
       const vfx = vfxKey ? getPmdVfx(vfxKey) : null;
@@ -2872,16 +3072,25 @@ function renderArena() {
     }
   }
 
-  // Phase 3: Crisp 360° Mouse Aim Reticle (respects Settings: auto / always / off)
+  // Phase 3: Crisp 360° Mouse Aim Reticle with Magnetic Soft-Lock Highlight!
   const reticleMode = state.settings.reticle || 'auto';
   const showReticle = reticleMode !== 'off' && state.mouse && state.koSlowMo <= 0 && (reticleMode === 'always' || (state.mouse.active && (now - state.mouse.lastMoveMs) < 4500));
   if (showReticle) {
     const mx = state.mouse.screenX, my = state.mouse.screenY;
     const nearCrystal = state.rocks.some(rk => rk.kind === 'crystal' && Math.hypot(rk.x - state.mouse.worldX, rk.y - state.mouse.worldY) <= rk.r + 22);
+    let softLocked = false;
+    if (p && e && p.hp > 0 && e.hp > 0) {
+      const phbR = (typeof getFighterHitbox === 'function') ? getFighterHitbox(p) : { x: p.x, y: p.y - 16 };
+      const ehbR = (typeof getFighterHitbox === 'function') ? getFighterHitbox(e) : { x: e.x, y: e.y - 16 };
+      let dAng = Math.atan2(ehbR.y - phbR.y, ehbR.x - phbR.x) - Math.atan2(state.mouse.worldY - phbR.y, state.mouse.worldX - phbR.x);
+      while (dAng > Math.PI) dAng -= Math.PI * 2;
+      while (dAng < -Math.PI) dAng += Math.PI * 2;
+      softLocked = Math.abs(dAng) <= 0.314;
+    }
     ctx.save();
-    ctx.strokeStyle = nearCrystal ? '#67e8f9' : 'rgba(248, 250, 252, 0.72)';
-    ctx.lineWidth = nearCrystal ? 2.5 : 1.8;
-    const r = nearCrystal ? 11 + Math.sin(now * 0.02) * 2 : 8;
+    ctx.strokeStyle = nearCrystal ? '#67e8f9' : (softLocked ? '#facc15' : 'rgba(248, 250, 252, 0.72)');
+    ctx.lineWidth = (nearCrystal || softLocked) ? 2.4 : 1.8;
+    const r = nearCrystal ? 11 + Math.sin(now * 0.02) * 2 : (softLocked ? 10 : 8);
     ctx.beginPath();
     ctx.arc(mx, my, r, 0, Math.PI * 2);
     ctx.moveTo(mx - r - 4, my); ctx.lineTo(mx - r + 3, my);
@@ -2890,6 +3099,76 @@ function renderArena() {
     ctx.moveTo(mx, my + r - 3); ctx.lineTo(mx, my + r + 4);
     ctx.stroke();
     ctx.restore();
+  }
+
+  // Pokéball Throw Arcs + Arcade 3-2-1-GO! Intro Banner (Screen Space)
+  if (state.intro) {
+    if (state.intro.active && state.intro.t < 0.62 && p && e) {
+      const prog = Math.min(1, state.intro.t / 0.55);
+      const drawBall = (f, fromLeft, isBossBall) => {
+        const sxEnd = w * 0.5 + (f.x - camX) * sx * activeZoom;
+        const syEnd = h * 0.5 + (f.y - camY) * sy * activeZoom;
+        const sxStart = fromLeft ? -24 : w + 24;
+        const syStart = syEnd - 120;
+        const bx = sxStart + (sxEnd - sxStart) * prog;
+        const arcY = Math.sin(prog * Math.PI) * -130;
+        const by = syStart + (syEnd - syStart) * prog + arcY;
+        const rot = prog * Math.PI * (fromLeft ? 5 : -5);
+        const br = 13;
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(rot);
+        // Top half (Crimson Pokéball for Player, Dark/Gold Ultra Ball for Boss)
+        ctx.fillStyle = isBossBall ? '#1e293b' : '#ef4444';
+        ctx.beginPath(); ctx.arc(0, 0, br, Math.PI, 0); ctx.closePath(); ctx.fill();
+        if (isBossBall) {
+          ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(0, 0, br - 3, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
+        }
+        // Bottom half
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.arc(0, 0, br, 0, Math.PI); ctx.closePath(); ctx.fill();
+        // Center band & button
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(0, 0, br, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-br, 0); ctx.lineTo(br, 0); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(0, 0, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      };
+      drawBall(p, true, false);
+      drawBall(e, false, true);
+    }
+    // 3 - 2 - 1 - GO! Arcade Countdown Text
+    let bannerTxt = null, bannerCol = '#facc15', bannerScale = 1, bannerAlpha = 1;
+    if (state.intro.active && state.intro.t >= 0.95) {
+      const subT = (state.intro.t - 0.95) % 0.55;
+      const pop = 1 + Math.max(0, 1 - subT / 0.16) * 0.45;
+      bannerScale = pop;
+      if (state.intro.t >= 2.05) { bannerTxt = '1'; bannerCol = '#fb7185'; }
+      else if (state.intro.t >= 1.50) { bannerTxt = '2'; bannerCol = '#fb923c'; }
+      else { bannerTxt = '3'; bannerCol = '#fde047'; }
+    } else if (!state.intro.active && state.intro.goFade > 0) {
+      bannerTxt = 'GO!';
+      bannerCol = '#4ade80';
+      bannerAlpha = Math.min(1, state.intro.goFade / 0.35);
+      bannerScale = 1.15 + (0.55 - state.intro.goFade) * 0.5;
+    }
+    if (bannerTxt) {
+      ctx.save();
+      ctx.globalAlpha = bannerAlpha;
+      ctx.translate(w * 0.5, h * 0.42);
+      ctx.scale(bannerScale, bannerScale);
+      ctx.font = '900 44px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#020617';
+      ctx.strokeText(bannerTxt, 0, 0);
+      ctx.fillStyle = bannerCol;
+      ctx.fillText(bannerTxt, 0, 0);
+      ctx.restore();
+    }
   }
 
   // Tekken-Style Live Frame-Data Micro-HUD Pill (Bottom-Left Screen Space)

@@ -86,14 +86,16 @@ function executeBossTelegraph(e, p, cfg) {
     const x1 = tele.x, y1 = tele.y;
     const x2 = x1 + Math.cos(ang) * tele.len;
     const y2 = y1 + Math.sin(ang) * tele.len;
+    const lineVfx = e.id === 'blastoise' ? 'wol_hydro_pump' : 'qcf_beam';
     state.beams.push({
       ownerIsPlayer: false,
       x1, y1, x2, y2,
       color: col, core: '#ffffff',
-      vfx: 'qcf_beam', moveType: e.type,
+      vfx: lineVfx, moveType: e.type,
       width: tele.width,
       life: 0.34, maxLife: 0.34
     });
+    if (typeof addAttackShake === 'function') addAttackShake(4.8, ang);
     sound.ult();
     // Point-to-segment hit check against player hitbox
     const phb = getFighterHitbox(p);
@@ -108,6 +110,10 @@ function executeBossTelegraph(e, p, cfg) {
   } else if (tele.kind === 'cone') {
     const count = e.boss.phase >= 3 ? 7 : 5;
     const spd = 430 + e.boss.phase * 35;
+    const bossConeVfx = e.id === 'blastoise' ? 'wol_aqua_arc'
+      : (e.id === 'charizard' ? 'wol_flame_arc'
+      : (e.id === 'mewtwo' ? 'wol_psy_needle'
+      : (e.id === 'deoxys' ? 'wol_cosmic_dart' : (e.move2 ? e.move2.vfx : 'aura_sphere'))));
     for (let i = 0; i < count; i++) {
       const frac = count > 1 ? (i / (count - 1) - 0.5) : 0;
       const a = ang + frac * tele.spread * 2;
@@ -120,12 +126,13 @@ function executeBossTelegraph(e, p, cfg) {
         radius: 11,
         damage: Math.round(baseDmg * 0.85),
         color: col,
-        vfx: e.move2 ? e.move2.vfx : 'aura_sphere',
+        vfx: bossConeVfx,
         type: e.type,
         life: 1.35,
         heavy: false
       });
     }
+    if (typeof addAttackShake === 'function') addAttackShake(3.2, ang);
     sound.shoot();
     spawnParticles(tele.x, tele.y, col, 10, 180);
   } else if (tele.kind === 'ring') {
@@ -232,6 +239,7 @@ function updateEnemyAI(dt) {
       b.state = 'RESET';
       b.timer = 0.40;
       b.superArmor = true;
+      b.poise = b.maxPoise || 100;
       e.paraStun = 0;
       e.stunTimer = 0;
       state.slashes.push({ x: e.x, y: e.y - 12, angle: 0, radius: 120, color: '#f8fafc', vfx: 'blink', life: 0.28, maxLife: 0.28, isRing: true });
@@ -252,6 +260,7 @@ function updateEnemyAI(dt) {
       b.state = 'RESET';
       b.timer = 0.35;
       b.superArmor = true;
+      b.poise = b.maxPoise || 100;
       syncHUD();
     }
     return;

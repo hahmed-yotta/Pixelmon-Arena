@@ -107,3 +107,18 @@ Plan file: brain/.../hit_combo_plan.md. Implemented in js/combat.js, engine.js, 
   - Added `getSpriteFootFrac()` in `js/combat.js` (used by both `drawPmdFighterOnCanvas` in `js/renderer.js` and `getFighterHitbox` in `js/combat.js`) to compensate for Blastoise's 30–38% transparent bottom frame margin (`Idle: 0.16`, `Walk: 0.19`, `Attack: 0.24`, `Hurt: 0.11`), planting his feet directly on his darker, centered ground shadow instead of floating 25–34px above it.
   - Lowered Blastoise's base `speed` (`218 -> 158`, `isHeavy: true` in `js/data.js`), added heavy-tank movement inertia (`accel: 7.5`, `decel: 10.5`, slower `1.05s` / `+12%` sprint ramp) in `js/engine.js` and `js/ai.js`, slowed walk cadence (`0.82x`) with heavy stomp squash, slower footsteps (`0.28s`) + low thud SFX, while keeping `Rapid Spin` dash reach viable (`spdRatio >= 0.82`).
 - **Current Status**: Pushed to `origin/main`; awaiting live playtest feedback.
+
+## 11. UPDATE 2026-12-22: COMBAT 2.0 & AESTHETICS 2.0 OVERHAUL
+- **Organic Ground Decals & Reflecting Basins (`js/arena.js`, `js/state.js`, `js/engine.js`, `js/renderer.js`)**:
+  - Replaced blocky square `burning` flame tiles and `puddle` tiles with smooth organic `state.groundDecals` (translucent multi-lobed water pools with foam rim & ripples; soft radial scorch marks with glowing ember cracks, max 12 merged decals) and 2 sunken stone-rimmed `state.reflectingPools`.
+- **Mega Charizard X Flying Animation (`assets/pmd_mega/0006/mega_Fly-Anim.png`, `js/pmd-mega-manifest.js`)**:
+  - Baked a custom 5-frame 8-direction Mega Charizard X wing-flapping flight sheet (charcoal scales, royal cobalt wings, icy-blue belly & azure tail flame) replacing the grounded walking sheet.
+- **Aiming, Target-Lock & Projectile Homing Overhaul (`js/combat.js`, `js/engine.js`, `js/renderer.js`)**:
+  - Fixed `getAimAngle()` to compute hitbox-to-hitbox vectors (`getFighterHitbox`), added magnetic mouse soft-lock (`±18°`) with gold reticle highlight, fixed keyboard-only kiting to target the active enemy instead of `WASD` direction, and added natural forward-cone `softHoming` (`±48°`) on Basic/Standard shots + `3.4 rad/s` tracking on dedicated homing orbs.
+- **WoL 3-Tone Cel-Shaded VFX, Subtle Attack Screenshake & Pokéball `3-2-1-GO!` Intro (`js/combat.js`, `js/ui.js`, `js/engine.js`, `js/renderer.js`, `js/ai.js`)**:
+  - Upgraded Charizard (`wol_flame_arc`, `wol_flame_nova`), Mewtwo (`wol_psy_needle`, `wol_mind_lance`), and Deoxys (`wol_cosmic_dart`, `wol_cosmic_star`, `wol_cosmic_orb`) + Boss patterns to 3-tone cel-shaded WoL VFX.
+  - Added tiered directional `addAttackShake()` (respecting Settings `Shake` toggle) and `2–3f` micro-hitstop on Finishers & Counter-Hits.
+  - Added Pokéball throw arc + materialize flash + arcade `3 - 2 - 1 - GO!` intro sequence (`state.intro`) locking combat until `GO!`.
+- **Combat 2.0 Mechanics (`js/combat.js`, `js/ai.js`, `js/engine.js`, `js/renderer.js`)**:
+  - Added **Shadow Step Perfect Dodge** (`50%` Dash CD refund + `+25%` Counter-Cast), **Council Boss Poise / Super-Armor Bar** (cracks into `VULNERABLE` on break, `2×` poise break on Counter-Hit), **Primer-Detonator Elemental Reactions** (`Vaporize +30%`, `Mind Melt +0.5s`, `Resonance Nova`), **Archetype Passives** (Blastoise `Shell Poise`, Deoxys `Forme-Shift Tempo`), and **On-Character Cancel Flash**.
+- **Workflow Rule**: Saved `GEMINI.md` enforcing Plan-First, Wait-for-Approval before any future game edits or pushes.

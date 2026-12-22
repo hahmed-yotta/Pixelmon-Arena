@@ -919,6 +919,9 @@ function startBattle(keepGauntletSquad = false) {
   state.paused = false;
   state.gameOver = false;
   state.running = true;
+  state.intro = state.mode === 'training'
+    ? null
+    : { active: true, t: 0, dur: 2.65, ballPopped: false, lastCount: 4, goFade: 0 };
 
   if (els.hudMatchTimer) {
     els.hudMatchTimer.textContent = state.mode === 'training' ? '∞' : '2:00';
