@@ -36,6 +36,12 @@ function getTypeMult(atkType, defType) {
   return (TYPE_CHART[atkType] && TYPE_CHART[atkType][defType]) || 1.0;
 }
 
+const ACTIVE_ROSTER_IDS = ['charizard', 'blastoise', 'mewtwo', 'deoxys'];
+
+function isFighterUnlocked(id) {
+  return ACTIVE_ROSTER_IDS.includes(id);
+}
+
 const ROSTER = [
   {
     id: 'sceptile', name: 'Sceptile', dex: 254, type: 'GRASS',
@@ -61,23 +67,23 @@ const ROSTER = [
   },
   {
     id: 'charizard', name: 'Charizard', dex: 6, type: 'FIRE',
-    role: 'Aerial Flame Bruiser', style: 'bruiser', isFlying: true,
-    passiveName: 'Blaze (<40% HP)', dashName: 'Wing Swoop', dashCharges: 1, dashCd: 1.1,
-    hp: 128, speed: 234, color: '#f97316',
-    move1: { name: 'Dragon Claw', kind: 'melee', vfx: 'dragon_claw', damage: 20, cd: 0.56, range: 88, color: '#fb923c', type: 'DRAGON' },
-    move2: { name: 'Flamethrower', kind: 'cone', vfx: 'flamethrower', damage: 9, count: 5, cd: 1.8, speed: 475, radius: 13, color: '#f97316', type: 'FIRE' },
-    ult:   { name: 'Blast Burn', kind: 'mega_beam', vfx: 'blast_burn', damage: 46, radius: 200, color: '#ef4444', type: 'FIRE' },
+    role: 'Flame Sovereign (Caster)', style: 'zoner', isFlying: true,
+    passiveName: 'Blaze (<40% HP)', dashName: 'Wing Swoop', dashCharges: 1, dashCd: 1.45,
+    hp: 128, speed: 238, color: '#f97316',
+    move1: { name: 'Ember Volley', kind: 'ranged_basic', vfx: 'flamethrower', damage: 13, cd: 0.34, speed: 560, radius: 10, range: 440, color: '#fb923c', type: 'FIRE' },
+    move2: { name: 'Flamethrower', kind: 'cone', vfx: 'flamethrower', damage: 11, count: 5, cd: 4.8, speed: 490, radius: 12, color: '#f97316', type: 'FIRE' },
+    ult:   { name: 'Blast Burn', kind: 'mega_beam', vfx: 'blast_burn', damage: 44, cd: 8.5, radius: 200, color: '#ef4444', type: 'FIRE' },
     mega:  { name: 'Mega Charizard X', type: 'DRAGON', aura: '#38bdf8', bonus: 'Tough Claws + Blue Fire' },
     qcf:   { name: 'Hyper Flamethrower', type: 'FIRE', damage: 29, color: '#f97316', core: '#fef08a', len: 410 }
   },
   {
     id: 'blastoise', name: 'Blastoise', dex: 9, type: 'WATER',
-    role: 'Armored Juggernaut', style: 'juggernaut',
-    passiveName: 'Shell Guard', dashName: 'Rapid Spin', dashCharges: 1, dashCd: 1.18,
-    hp: 148, speed: 208, color: '#3b82f6',
-    move1: { name: 'Aqua Jet', kind: 'melee', vfx: 'aqua_jet', damage: 18, cd: 0.56, range: 80, color: '#60a5fa', type: 'WATER' },
-    move2: { name: 'Hydro Pump', kind: 'beam', vfx: 'hydro_pump', damage: 26, cd: 1.9, speed: 560, radius: 18, color: '#38bdf8', type: 'WATER' },
-    ult:   { name: 'Hydro Cannon', kind: 'mega_beam', vfx: 'hydro_cannon', damage: 45, radius: 205, color: '#0ea5e9', type: 'WATER' },
+    role: 'Tide Sovereign (Caster)', style: 'juggernaut',
+    passiveName: 'Shell Guard', dashName: 'Rapid Spin', dashCharges: 1, dashCd: 1.55,
+    hp: 148, speed: 218, color: '#3b82f6',
+    move1: { name: 'Water Pulse', kind: 'ranged_basic', vfx: 'hydro_pump', damage: 14, cd: 0.38, speed: 520, radius: 11, range: 440, color: '#60a5fa', type: 'WATER' },
+    move2: { name: 'Hydro Pump', kind: 'beam', vfx: 'hydro_pump', damage: 28, cd: 5.2, speed: 580, radius: 16, color: '#38bdf8', type: 'WATER' },
+    ult:   { name: 'Hydro Cannon', kind: 'mega_beam', vfx: 'hydro_cannon', damage: 45, cd: 8.8, radius: 205, color: '#0ea5e9', type: 'WATER' },
     mega:  { name: 'Mega Blastoise', type: 'WATER', aura: '#38bdf8', bonus: 'Mega Launcher + Heavy Armor' },
     qcf:   { name: 'Max Hydro Pump', type: 'WATER', damage: 30, color: '#0ea5e9', core: '#e0f2fe', len: 430 }
   },
@@ -127,12 +133,12 @@ const ROSTER = [
   },
   {
     id: 'mewtwo', name: 'Mewtwo', dex: 150, type: 'PSYCHIC',
-    role: 'Telekinetic Master', style: 'telekinetic',
-    passiveName: 'Pressure (Parry Reflect)', dashName: 'Teleport', dashCharges: 1, dashCd: 1.05,
-    hp: 116, speed: 258, color: '#e879f9',
-    move1: { name: 'Psycho Cut', kind: 'melee', vfx: 'psycho_cut', damage: 18, cd: 0.48, range: 98, color: '#f472b6', type: 'PSYCHIC' },
-    move2: { name: 'Psychic', kind: 'psychic_parry', vfx: 'psychic_parry', damage: 20, cd: 1.45, radius: 132, color: '#e879f9', type: 'PSYCHIC' },
-    ult:   { name: 'Psystrike', kind: 'mega_beam', vfx: 'psystrike', damage: 48, radius: 215, color: '#d946ef', type: 'PSYCHIC' },
+    role: 'Telekinetic Sovereign (Caster)', style: 'telekinetic',
+    passiveName: 'Pressure (Parry Reflect)', dashName: 'Teleport', dashCharges: 1, dashCd: 1.45,
+    hp: 118, speed: 256, color: '#e879f9',
+    move1: { name: 'Psybolt', kind: 'ranged_basic', vfx: 'aura_sphere', damage: 14, cd: 0.35, speed: 600, radius: 10, range: 470, color: '#f472b6', type: 'PSYCHIC' },
+    move2: { name: 'Psychic', kind: 'psychic_parry', vfx: 'psychic_parry', damage: 22, cd: 5.0, radius: 140, color: '#e879f9', type: 'PSYCHIC' },
+    ult:   { name: 'Psystrike', kind: 'mega_beam', vfx: 'psystrike', damage: 48, cd: 8.5, radius: 215, color: '#d946ef', type: 'PSYCHIC' },
     mega:  { name: 'Mega Mewtwo Y', type: 'PSYCHIC', aura: '#f0abfc', bonus: 'Insomnia + Wide Parry' },
     qcf:   { name: 'Psybeam', type: 'PSYCHIC', damage: 29, color: '#e879f9', core: '#fdf4ff', len: 440 }
   },
@@ -281,12 +287,12 @@ const ROSTER = [
   },
   {
     id: 'deoxys', name: 'Deoxys', dex: 386, type: 'PSYCHIC',
-    role: 'Cosmic Forme-Shifter', style: 'telekinetic',
-    passiveName: 'Dynamic Forme Shift', dashName: 'Speed Warp', dashCharges: 2, dashCd: 0.90,
-    hp: 110, speed: 274, color: '#fb7185',
-    move1: { name: 'Cosmic Strike', kind: 'melee', vfx: 'psycho_cut', damage: 19, cd: 0.44, range: 86, color: '#fb7185', type: 'PSYCHIC' },
-    move2: { name: 'Psycho Boost Orb', kind: 'projectile', vfx: 'aura_sphere', homing: true, damage: 26, cd: 1.6, speed: 540, radius: 16, color: '#f43f5e', type: 'PSYCHIC' },
-    ult:   { name: 'Cosmic Supernova', kind: 'gravity_vortex', vfx: 'psystrike', damage: 50, radius: 220, color: '#fb7185', type: 'PSYCHIC' },
+    role: 'Cosmic Sovereign (Caster)', style: 'telekinetic',
+    passiveName: 'Dynamic Forme Shift', dashName: 'Speed Warp', dashCharges: 1, dashCd: 1.35,
+    hp: 112, speed: 272, color: '#fb7185',
+    move1: { name: 'Cosmic Needle', kind: 'ranged_basic', vfx: 'aura_sphere', damage: 12, cd: 0.30, speed: 650, radius: 9, range: 480, color: '#fb7185', type: 'PSYCHIC' },
+    move2: { name: 'Psycho Boost Orb', kind: 'projectile', vfx: 'aura_sphere', homing: true, damage: 28, cd: 5.0, speed: 520, radius: 15, color: '#f43f5e', type: 'PSYCHIC' },
+    ult:   { name: 'Cosmic Supernova', kind: 'gravity_vortex', vfx: 'psystrike', damage: 50, cd: 9.0, radius: 210, color: '#fb7185', type: 'PSYCHIC' },
     mega:  { name: 'Deoxys-Attack', type: 'PSYCHIC', aura: '#f43f5e', bonus: 'Max Cosmic Forme Power' },
     qcf:   { name: 'Psycho Boost Beam', type: 'PSYCHIC', damage: 34, color: '#f43f5e', core: '#ffe4e6', len: 460 }
   },

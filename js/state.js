@@ -114,6 +114,7 @@ const state = {
   inputHistory: [],
   cam: { x: 1600, y: 960, zoom: 0.90 },
   projectiles: [],
+  bossTelegraphs: [],
   slashes: [],
   beams: [],
   hazards: [],

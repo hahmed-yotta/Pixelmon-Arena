@@ -151,25 +151,27 @@ function resolveFighterRockCollision(f, isKnockback = false, kbAttacker = null, 
 }
 
 function spawnParticles(x, y, color, count = 12, speed = 170, shape = 'square') {
-  const room = Math.max(0, 240 - state.particles.length);
-  const n = Math.min(count, room);
+  const scaledCount = Math.max(2, Math.round(count * 0.5));
+  const room = Math.max(0, 80 - state.particles.length);
+  const n = Math.min(scaledCount, room);
   for (let i = 0; i < n; i++) {
     const ang = Math.random() * Math.PI * 2;
     const spd = speed * (0.35 + Math.random() * 0.85);
     state.particles.push({
       x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
-      size: 3 + Math.floor(Math.random() * 5), color, shape,
-      rot: Math.random() * Math.PI * 2, life: 0.25 + Math.random() * 0.32, maxLife: 0.57
+      size: 2.5 + Math.floor(Math.random() * 3.5), color, shape,
+      rot: Math.random() * Math.PI * 2, life: 0.20 + Math.random() * 0.24, maxLife: 0.44
     });
   }
 }
 
 function addPopup(x, y, text, color = '#ffffff', scale = 1) {
+  if (state.popups.length >= 5) state.popups.shift();
   state.popups.push({
-    x, y, text, color, scale, life: 0.92,
-    vx: (Math.random() - 0.5) * 62,
-    vy: -88,
-    gravity: 175
+    x, y, text, color, scale: Math.min(1.05, scale * 0.86), life: 0.72,
+    vx: (Math.random() - 0.5) * 42,
+    vy: -76,
+    gravity: 165
   });
 }
 
@@ -589,16 +591,62 @@ function applyDamage(attacker, defender, baseDamage, moveType, isPlayerAttack, h
   const volleyScale = (!isMelee && !isDoT && !isUlt && (defender.recentHitTimer || 0) > 0) ? 0.52 : 1.0;
   if (!isDoT) defender.recentHitTimer = 0.14;
 
+  // Council Boss State Modifiers (Super Armor chip vs Stagger Punish!)
+  let bossMult = 1.0;
+  if (defender.boss && !isDoT) {
+    if (defender.boss.state === 'VULNERABLE') {
+      // Catching the Yellow-Flash opening immediately STAGGERS the boss!
+      defender.boss.state = 'STAGGERED';
+      defender.boss.superArmor = false;
+      defender.boss.timer = 2.6;
+      defender.boss.staggerDmg = 0;
+      defender.boss.yellowFlash = 0;
+      defender.paraStun = 2.6;
+      defender.stunTimer = 2.6;
+      state.bossTelegraphs = [];
+      state.hitstop = Math.max(state.hitstop, 0.08);
+      sound.hit(true);
+      addPopup(defender.x, defender.y - 74, '💥 GUARD BROKEN!', '#fde047', 1.1);
+      bossMult = 1.30;
+    } else if (defender.boss.state === 'STAGGERED') {
+      bossMult = 1.30;
+    } else if (defender.boss.superArmor) {
+      bossMult = 0.72;
+    }
+  }
+
   const cappedBonusMult = 1 + Math.min(0.80, bonusAdd);
-  const rawDmg = Math.round(baseDamage * typeMult * cappedBonusMult * defMult * regiMult * comboScale * volleyScale) + flatPostBonus;
-  const maxAllowed = Math.round(defender.maxHp * (isUlt ? 0.45 : 0.30));
+  const rawDmg = Math.round(baseDamage * typeMult * cappedBonusMult * defMult * regiMult * comboScale * volleyScale * bossMult) + flatPostBonus;
+  const maxAllowed = Math.round(defender.maxHp * (isUlt ? 0.25 : 0.16));
   const dmg = Math.max(isDoT ? 2 : 4, Math.min(maxAllowed, rawDmg));
   defender.hp = Math.max(0, defender.hp - dmg);
+
+  // Council Boss anti-infinite Stagger Cap (22% max HP -> safe reset pulse!)
+  if (defender.boss && defender.boss.state === 'STAGGERED' && !isDoT && defender.hp > 0) {
+    defender.boss.staggerDmg += dmg;
+    if (defender.boss.staggerDmg >= defender.boss.staggerCap) {
+      defender.boss.state = 'RESET';
+      defender.boss.timer = 0.42;
+      defender.boss.superArmor = true;
+      defender.paraStun = 0;
+      defender.stunTimer = 0;
+      defender.hitFlash = 0.25;
+      state.slashes.push({ x: defender.x, y: defender.y - 12, angle: 0, radius: 130, color: '#f8fafc', vfx: 'blink', life: 0.30, maxLife: 0.30, isRing: true });
+      if (attacker && attacker.hp > 0) {
+        const rx = attacker.x - defender.x, ry = attacker.y - defender.y;
+        const rd = Math.hypot(rx, ry) || 1;
+        if (rd < 190) { attacker.kbVx = (rx / rd) * 320; attacker.kbVy = (ry / rd) * 320; }
+      }
+      addPopup(defender.x, defender.y - 74, '⚡ ARMOR UP!', '#e2e8f0', 0.92);
+    }
+  }
+
   if (defender.id === 'regigigas' && defender.slowStart) {
     defender.perfectBlockStreak = 0;
     if (defender.hp > 0 && (defender.hp / defender.maxHp) <= 0.30) awakenRegigigas(defender);
   }
   const hasSuperArmor = blockedHit || defender.dashArmored
+    || !!(defender.boss && defender.boss.superArmor)
     || (defender.id === 'garchomp' && (defender.lungeTimer > 0 || defender.isMega))
     || (defender.slowStartAwakened && (defender.lungeTimer > 0 || defender.chargingHeavy));
   if (!isDoT) {
@@ -637,10 +685,10 @@ function applyDamage(attacker, defender, baseDamage, moveType, isPlayerAttack, h
   }
 
   if (attacker && !isDoT) {
-    const starBoost = (state.weather && state.weather.kind === 'starlight') ? 1.18 : 1.0;
     attacker.cancelWindow = 0.24;
-    attacker.ultCharge = Math.min(100, attacker.ultCharge + Math.round((heavy ? 18 : 13) * starBoost));
-    defender.ultCharge = Math.min(100, defender.ultCharge + Math.round(9 * starBoost));
+    attacker.ultDecayGrace = 1.45;
+    attacker.ultCharge = Math.min(100, attacker.ultCharge + (heavy ? 16 : 9));
+    if (!defender.boss) defender.ultCharge = Math.min(100, defender.ultCharge + 6);
     if (state.evolutionMode) {
       attacker.evoExp = (attacker.evoExp || 0) + (heavy ? 16 : 10);
       defender.evoExp = (defender.evoExp || 0) + 8;
@@ -769,150 +817,82 @@ function applyDamage(attacker, defender, baseDamage, moveType, isPlayerAttack, h
   syncHUD();
 }
 
-function performMove1(actor, target, isPlayer, isChargedHeavy = false) {
-  if (actor.hp <= 0 || state.koSlowMo > 0 || actor.paraStun > 0 || (actor.hitStun || 0) > 0) return;
-  // Input buffering for silky-smooth 3-hit combos!
+function performMove1(actor, target, isPlayer) {
+  if (!actor || actor.hp <= 0 || state.koSlowMo > 0 || actor.paraStun > 0 || (actor.hitStun || 0) > 0) return;
   if (actor.cd1 > 0) {
     if (actor.cd1 <= 0.16) actor.bufferedMove1 = 0.18;
     return;
   }
   const m = actor.move1;
-  const isDashAttack = !isChargedHeavy && (actor.dashTimer > 0);
-  if (isDashAttack) {
-    actor.dashTimer = 0;
-    actor.dashVx = 0;
-    actor.dashVy = 0;
-  }
-  const chainLen = getComboLength(actor, isPlayer);
-  const isExtended = chainLen === 6;
-  let step = isChargedHeavy ? chainLen - 1 : (actor.comboWindow > 0 ? actor.comboStep : 0);
-  if (!isChargedHeavy && step > 0 && !actor.comboHitConfirm) step = 0; // hit-confirm gate: whiffs reset the string
-  if (step >= chainLen) step = 0;
-  const isFinisher = isChargedHeavy || step === chainLen - 1;
-  const isLauncher = !isChargedHeavy && isExtended && step === 2;
-  const isSuper = !isChargedHeavy && isExtended && step === 5;
+  // Wizard of Legend 3-Hit Ranged Basic Arcana Cadence (Hit 1 -> Hit 2 -> Empowered Finisher)
+  const step = actor.comboWindow > 0 ? (actor.comboStep % 3) : 0;
+  const isFinisher = step === 2;
+  actor.comboStep = isFinisher ? 0 : step + 1;
+  actor.comboWindow = isFinisher ? 0 : 0.65;
+  actor.cd1 = isFinisher ? m.cd * 1.45 : m.cd * 0.85; // Finisher has end-lag (dash-cancelable!)
+  actor.stealthBreakTimer = 1.4;
+  actor.sprintTimer = 0;
+  actor.isSprinting = false;
 
-  actor.guarding = false;
-  actor.comboHitConfirm = false;
-  actor.comboStep = (isChargedHeavy || step + 1 >= chainLen) ? 0 : step + 1;
-  actor.comboWindow = isFinisher ? 0 : (isLauncher ? 0.55 : 0.62);
-  actor.cd1 = isChargedHeavy ? m.cd * 1.42 : (isDashAttack ? m.cd * 0.92 : (isFinisher ? m.cd * 1.32 : (isLauncher ? m.cd * 0.80 : m.cd * 0.72)));
-  actor.lungeTimer = isChargedHeavy ? 0.24 : (isDashAttack ? 0.20 : (isFinisher ? 0.20 : 0.14));
-  actor.stealthBreakTimer = 1.6;
-  if (actor.phasedInTerrain) { actor.phasedInTerrain = false; actor.phaseHideCd = 2.5; resolveFighterRockCollision(actor); }
-
-  let ang = getAimAngle(actor, target, isPlayer);
-  if (isPlayer && target && target.hp > 0) {
-    // Soft aim assist so close-range strings don't whiff on tiny mouse errors
-    const toT = Math.atan2(target.y - actor.y, target.x - actor.x);
-    let dA = Math.abs(toT - ang);
-    if (dA > Math.PI) dA = Math.PI * 2 - dA;
-    if (dA < 0.55 && Math.hypot(target.x - actor.x, target.y - actor.y) < m.range * 1.6 + 60) ang = toT;
-  }
+  const ang = getAimAngle(actor, target, isPlayer);
   actor.faceAngle = ang;
   actor.facing = Math.cos(ang) >= 0 ? 1 : -1;
-  // Always restart Attack animation at frame 0 & hold long enough for full slash arc to show!
-  setFighterAnim(actor, 'Attack', isChargedHeavy ? 0.48 : (isFinisher ? 0.44 : 0.30), true);
+  setFighterAnim(actor, 'Attack', isFinisher ? 0.32 : 0.20, true);
 
-  // Smooth lunge velocity (decayed in engine.js) instead of a teleport snap!
-  const lungeSpeed = isChargedHeavy ? 360 : (isDashAttack ? 340 : (isFinisher ? 290 : 210));
-  if (actor.statuses.root <= 0) {
-    actor.lungeVx = Math.cos(ang) * lungeSpeed;
-    actor.lungeVy = Math.sin(ang) * lungeSpeed;
-  }
-
-  const voltRangeMult = (state.arenaKey === 'volt_spire' && m.type === 'ELECTRIC') ? 1.25 : 1.0;
-  const reach = m.range * voltRangeMult * (isChargedHeavy ? 1.32 : (isDashAttack ? 1.24 : (isFinisher ? 1.22 : 1.0)));
   const ahb = getFighterHitbox(actor);
-  const hitX = ahb.x + Math.cos(ang) * (reach * 0.50);
-  const hitY = ahb.y + Math.sin(ang) * (reach * 0.42);
-  state.slashes.push({
-    x: hitX, y: hitY, angle: ang + (step === 1 ? 0.35 : 0),
-    radius: reach * (isChargedHeavy ? 0.72 : (isDashAttack ? 0.66 : (isSuper ? 0.78 : (isFinisher || isLauncher ? 0.65 : 0.56)))),
-    color: (isChargedHeavy || isDashAttack) ? '#facc15' : (isSuper ? '#f0abfc' : (isLauncher ? '#7dd3fc' : (isFinisher ? '#fde047' : m.color))),
-    vfx: m.vfx, life: isFinisher ? 0.28 : 0.20, maxLife: isFinisher ? 0.28 : 0.20
-  });
-  const blazeExtra = (actor.id === 'charizard' && actor.hp < actor.maxHp * 0.4) ? 20 : 0;
-  applyElementToTerrain(hitX, hitY, m.type, isPlayer, 36 + blazeExtra);
-  shiftWeatherFromElement(m.type, 1.0);
+  const spd = m.speed || 560;
+  const rad = (m.radius || 10) * (isFinisher ? 1.25 : 1.0);
+  const dmg = Math.round((m.damage || 13) * (isFinisher ? 1.45 : (step === 1 ? 1.08 : 0.95)));
+  const sx = ahb.x + Math.cos(ang) * 24;
+  const sy = ahb.y + Math.sin(ang) * 20;
 
-  // Melee hits destructible rocks & trees
-  const ext = [0.85, 0.95, 1.15, 0.85, 0.95, 1.7];
-  const base3 = [0.92, 1.08, 1.55];
-  let comboDmgMult = isChargedHeavy ? 1.65 : (isDashAttack ? 1.28 : (isExtended ? ext[step] : base3[step]));
-  if (!isChargedHeavy && !isDashAttack) comboDmgMult *= Math.pow(0.94, step); // per-hit proration
-  const dmgOut = Math.round(m.damage * comboDmgMult);
-  if (isDashAttack) {
-    spawnParticles(hitX, hitY, '#fde047', 12, 190);
-    addPopup(actor.x, actor.y - 62, '💨 DASH STRIKE!', '#fde047', 0.9);
-  }
-  state.rocks.slice().forEach(rk => {
-    if (Math.hypot(rk.x - hitX, rk.y - hitY) <= rk.r + 36) {
-      damageRock(rk, dmgOut, m.type, actor, isPlayer);
-    }
-  });
-  state.trees.slice().forEach(tr => {
-    if (!tr.fallen && Math.hypot(tr.x - hitX, tr.y - hitY) <= tr.trunkR + 36) {
-      damageTree(tr, dmgOut, m.type, actor, isPlayer);
-    } else if (tr.fallen && tr.logTimer > 0 && isFinisher && Math.hypot(tr.x - hitX, tr.y - hitY) <= 58) {
-      // Pushable Fallen Log: heavy finisher launches the log forward into the rival!
-      tr.logTimer = 0;
-      if (!state.rollingLogs) state.rollingLogs = [];
-      state.rollingLogs.push({
-        ownerIsPlayer: isPlayer, x: tr.x, y: tr.y,
-        vx: Math.cos(ang) * 380, vy: Math.sin(ang) * 380,
-        angle: ang, burning: tr.burning > 0, life: 1.35
-      });
-      addPopup(tr.x, tr.y - 36, '🪵 LOG LAUNCH!', '#fbbf24', 0.9);
-      sound.hit(true);
-    }
-  });
-
-  if (isChargedHeavy) {
-    spawnParticles(hitX, hitY, '#facc15', 16, 210);
-    addPopup(actor.x, actor.y - 64, '⚡ CHARGED HEAVY!', '#facc15', 0.95);
-  }
-  if (m.vfx === 'leaf_blade') spawnParticles(hitX, hitY, '#4ade80', isFinisher ? 14 : 8, 160, 'leaf');
-  if (m.vfx === 'blaze_kick') spawnParticles(hitX, hitY, '#f97316', isFinisher ? 15 : 9, 180);
-  if (m.vfx === 'psycho_cut') spawnParticles(hitX, hitY, '#f472b6', isFinisher ? 14 : 8, 175);
-  sound.slash();
-
-  // Persistent 0.10s active melee sweep hitbox (resolved smoothly in engine.js + slices enemy projectiles!)
-  actor.activeSwing = {
-    timer: 0.10,
-    hitDone: false,
-    ang,
-    reach,
-    dmgOut,
-    type: m.type,
-    isFinisher,
-    isLauncher,
-    isSuper,
-    step,
-    isChargedHeavy,
-    stealthBonus: actor.stealthed ? 1.25 : 1.0,
-    wasStealthed: !!actor.stealthed,
-    isPlayer
+  const fireBolt = (aOffset, boltDmg, boltRad, boltSpd, extra = {}) => {
+    const a = ang + aOffset;
+    state.projectiles.push({
+      ownerIsPlayer: isPlayer,
+      x: sx, y: sy,
+      vx: Math.cos(a) * boltSpd,
+      vy: Math.sin(a) * boltSpd,
+      radius: boltRad,
+      damage: boltDmg,
+      color: isFinisher ? '#fde047' : m.color,
+      vfx: m.vfx,
+      type: m.type,
+      life: 1.05,
+      heavy: isFinisher,
+      ...extra
+    });
   };
+
+  if (isFinisher && actor.id === 'charizard') {
+    // Twin-Flare Finisher
+    fireBolt(-0.12, Math.round(dmg * 0.62), rad, spd * 1.05);
+    fireBolt(0.12, Math.round(dmg * 0.62), rad, spd * 1.05);
+  } else if (isFinisher && actor.id === 'deoxys') {
+    // Tri-Spread Cosmic Star
+    fireBolt(-0.18, Math.round(dmg * 0.48), rad * 0.9, spd * 1.08);
+    fireBolt(0, Math.round(dmg * 0.58), rad, spd * 1.12);
+    fireBolt(0.18, Math.round(dmg * 0.48), rad * 0.9, spd * 1.08);
+  } else if (isFinisher && actor.id === 'mewtwo') {
+    // Piercing Mind Lance
+    fireBolt(0, dmg, rad * 1.1, spd * 1.22, { pierce: true });
+  } else {
+    // Crisp single elemental bolt (Blastoise finisher splashes/soaks)
+    fireBolt(0, dmg, rad, spd);
+  }
+
+  spawnParticles(sx, sy, m.color, isFinisher ? 8 : 4, 130);
+  sound.shoot();
 }
 
-function performMove2(actor, target, isPlayer, isEmpowered = false) {
-  if (actor.cd2 > 0 || actor.hp <= 0 || state.koSlowMo > 0 || actor.paraStun > 0) return;
-  // J J + K (or J x5 + K): Point-Blank Pulse combo cancel!
-  if (!isEmpowered && actor.comboWindow > 0 && actor.comboHitConfirm && target && target.hp > 0
-      && (actor.comboStep === 2 || (getComboLength(actor, isPlayer) === 6 && actor.comboStep === 5))) {
-    performPointBlankPulse(actor, target, isPlayer);
-    return;
-  }
+function performMove2(actor, target, isPlayer) {
+  if (!actor || actor.cd2 > 0 || actor.hp <= 0 || state.koSlowMo > 0 || actor.paraStun > 0) return;
   const m = actor.move2;
-  const empMult = isEmpowered ? 1.45 : 1.0;
-  if (isEmpowered) {
-    addPopup(actor.x, actor.y - 64, '✨ EMPOWERED!', '#67e8f9', 0.96);
-    spawnParticles(actor.x, actor.y - 14, m.color || '#67e8f9', 16, 200);
-  }
-  shiftWeatherFromElement(m.type, isEmpowered ? 1.8 : 1.0);
+  const empMult = 1.0;
   actor.cd2 = m.cd;
   actor.stealthBreakTimer = 1.6;
+  actor.sprintTimer = 0;
+  actor.isSprinting = false;
   if (actor.phasedInTerrain) { actor.phasedInTerrain = false; actor.phaseHideCd = 2.5; resolveFighterRockCollision(actor); }
   const baseAng = getAimAngle(actor, target, isPlayer);
   actor.faceAngle = baseAng;
@@ -1283,7 +1263,8 @@ function performDash(actor, dx, dy) {
     actor.cdDash = finalCd;
   }
 
-  // Dash-cancel melee recovery cleanly!
+  // Dash-cancel spell recovery cleanly (Wizard of Legend fluidity!)
+  if (actor.cd1 > 0.08) actor.cd1 *= 0.72;
   actor.animLock = 0;
   actor.lungeTimer = 0;
   actor.lungeVx = 0;
@@ -1652,33 +1633,25 @@ function performFusionUltimate(actor, partner, fusion, target, isPlayer) {
 }
 
 function performUltimate(actor, target, isPlayer) {
-  if (actor.ultCharge < 100 || actor.hp <= 0 || state.koSlowMo > 0 || state.cataclysm || (actor.ultLockCd || 0) > 0) return;
-  actor.ultLockCd = 0.60; // Prevents Ult spam even in Dummy Mode!
-  // Phase 4: Check for 12 Elemental Fusion Ultimates with a compatible bench partner!
-  const fusionHit = findFusionPartner(actor, isPlayer);
-  if (fusionHit) {
-    performFusionUltimate(actor, fusionHit.partner, fusionHit.fusion, target, isPlayer);
-    return;
-  }
-  // Automatically upgrade Ult into an Arena-Wide Cataclysm Move when weather/arena matches!
-  if (typeof getAvailableCataclysm === 'function') {
-    const catKind = getAvailableCataclysm(actor);
-    if (catKind) {
-      startArenaCataclysm(catKind, actor, isPlayer);
-      return;
-    }
-  }
+  if (!actor || actor.hp <= 0 || state.koSlowMo > 0 || (actor.ultLockCd || 0) > 0) return;
+  const isCharged = actor.ultCharge >= 100;
+  if (!isCharged && (actor.cdUlt || 0) > 0) return;
+  actor.ultLockCd = 0.55;
   const u = actor.ult;
-  actor.ultCharge = 0;
+  if (isCharged) {
+    actor.ultCharge = 0;
+    actor.iframe = Math.max(actor.iframe || 0, 0.65); // Charged Signature grants i-frames!
+  } else {
+    actor.cdUlt = u.cd || 8.5;
+  }
   actor.stealthBreakTimer = 2.0;
-  state.flashAlpha = 0.65;
+  state.flashAlpha = isCharged ? 0.45 : 0.22;
   state.flashColor = u.color;
-  state.shake = 17;
-  state.hitstop = 0.10;
-  setFighterAnim(actor, 'Attack', 0.55, true);
+  state.shake = isCharged ? 12 : 7;
+  state.hitstop = isCharged ? 0.08 : 0.04;
+  setFighterAnim(actor, 'Attack', 0.45, true);
   sound.ult();
-  shiftWeatherFromElement(u.type, 3.5);
-  showBanner(`${(actor.displayName || actor.name).toUpperCase()} — ${u.name.toUpperCase()}!`, 1100);
+  if (isCharged) showBanner(`★ CHARGED ${u.name.toUpperCase()}!`, 950);
 
   const lockAng = Math.atan2((target.y - 14) - (actor.y - 14), target.x - actor.x);
   actor.faceAngle = lockAng;

@@ -1237,33 +1237,50 @@ function renderArena() {
     });
   }
 
-  // Wild Ambient Biome Pokémon (Butterfree, Pidgey, Slugma, Spheal, Trapinch, etc.!)
-  if (state.ambientPokemon && state.ambientPokemon.length > 0) {
-    state.ambientPokemon.forEach(am => {
-      if (Math.abs(am.x - camX) > viewHalfW + 80 || Math.abs(am.y - camY) > viewHalfH + 80) return;
-      const ax = am.x * sx, ay = am.y * sy, sc = Math.min(sx, sy);
-      const img = (typeof getLoadedPixelMegaImg === 'function') ? getLoadedPixelMegaImg(am.src) : null;
-      if (!img) return;
-      const lift = am.fly ? (14 + Math.sin(now * 0.012 + am.hopPhase) * 6) : Math.abs(Math.sin(now * 0.009 + am.hopPhase)) * 5;
+  // 4c. Wizard of Legend Boss Ground Telegraphs (High-Contrast, Rendered Underneath Fighters!)
+  if (state.bossTelegraphs && state.bossTelegraphs.length > 0) {
+    const sc = Math.min(sx, sy);
+    state.bossTelegraphs.forEach(t => {
+      const prog = Math.max(0, Math.min(1, 1 - t.timer / Math.max(0.01, t.maxTimer)));
       ctx.save();
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
-      ctx.beginPath();
-      ctx.ellipse(ax + 3 * sc, ay + 4 * sc, 11 * sc, 4.5 * sc, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.translate(Math.round(ax), Math.round(ay - lift * sc));
-      ctx.scale(-(am.facing || 1), 1);
-      ctx.imageSmoothingEnabled = false;
-      const sz = 36 * sc;
-      ctx.drawImage(img, Math.round(-sz / 2), Math.round(-sz * 0.85), Math.round(sz), Math.round(sz));
-      ctx.restore();
-      if (am.scaredTimer > 0) {
-        ctx.save();
-        ctx.font = `900 ${Math.round(12 * sc)}px Inter, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#fde047';
-        ctx.fillText('!', ax, ay - (lift + 28) * sc);
-        ctx.restore();
+      if (t.kind === 'line' || t.kind === 'dash_lane') {
+        ctx.translate(t.x * sx, t.y * sy);
+        ctx.rotate(t.angle);
+        const w = (t.width || 40) * sc;
+        const l = (t.len || 420) * sc;
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.18)';
+        ctx.fillRect(0, -w * 0.5, l, w);
+        // Filling warning bar from 0% -> 100%
+        ctx.fillStyle = t.kind === 'dash_lane' ? 'rgba(251, 191, 36, 0.42)' : 'rgba(244, 63, 94, 0.44)';
+        ctx.fillRect(0, -w * 0.5 * prog, l, w * prog);
+        ctx.strokeStyle = t.kind === 'dash_lane' ? '#fbbf24' : '#fb7185';
+        ctx.lineWidth = 2.2 * sc;
+        ctx.strokeRect(0, -w * 0.5, l, w);
+      } else if (t.kind === 'cone') {
+        ctx.translate(t.x * sx, t.y * sy);
+        const r = 340 * sc;
+        const a1 = t.angle - (t.spread || 0.56);
+        const a2 = t.angle + (t.spread || 0.56);
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.16)';
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, a1, a2); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.36)';
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r * prog, a1, a2); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 2.2 * sc;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, a1, a2); ctx.closePath(); ctx.stroke();
+      } else if (t.kind === 'ring' && t.rings) {
+        t.rings.forEach(rg => {
+          const rx = rg.x * sx, ry = rg.y * sy, rr = rg.r * sc;
+          ctx.fillStyle = 'rgba(244, 63, 94, 0.16)';
+          ctx.beginPath(); ctx.arc(rx, ry, rr, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(244, 63, 94, 0.38)';
+          ctx.beginPath(); ctx.arc(rx, ry, rr * prog, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#fb7185';
+          ctx.lineWidth = 2.4 * sc;
+          ctx.beginPath(); ctx.arc(rx, ry, rr, 0, Math.PI * 2); ctx.stroke();
+        });
       }
+      ctx.restore();
     });
   }
 
@@ -1661,7 +1678,7 @@ function renderArena() {
     const vfx = vfxKey ? getPmdVfx(vfxKey) : null;
     if (vfx) {
       const fIdx = Math.floor(now / 65) % vfx.frames;
-      const sz = Math.max(30, prRad * 3.1) * sc;
+      const sz = Math.max(22, prRad * 2.0) * sc;
       ctx.translate(pr.x * sx, pr.y * sy);
       ctx.rotate(Math.atan2(pr.vy, pr.vx));
       if (pr.type === 'PSYCHIC') ctx.filter = 'hue-rotate(95deg) saturate(1.8) brightness(1.15)';
@@ -1755,8 +1772,8 @@ function renderArena() {
     ctx.restore();
   });
 
-  // 7. Drifting Volumetric-Style Elemental Clouds (Rendered OVER fighters for atmospheric cover!)
-  state.clouds.forEach(cl => {
+  // 7. Overhead clouds suppressed in Boss Arena for 100% telegraph readability
+  if (false && state.clouds.length > 0) state.clouds.forEach(cl => {
     ctx.save();
     const alpha = Math.min(0.72, cl.life * 0.38);
     const cx = cl.x * sx;
@@ -1960,17 +1977,45 @@ function renderArena() {
     ctx.restore();
   });
 
-  // Popups
+  // Popups (compact, crisp for WoL readability)
   state.popups.forEach(po => {
     ctx.save();
-    ctx.globalAlpha = Math.min(1, po.life * 1.5);
-    ctx.font = `900 ${Math.round(13 * po.scale * Math.min(sx, sy))}px "Press Start 2P", monospace`;
+    ctx.globalAlpha = Math.min(1, po.life * 1.6);
+    ctx.font = `900 ${Math.round(10 * po.scale * Math.min(sx, sy))}px "Press Start 2P", monospace`;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#000000';
-    ctx.fillText(po.text, po.x * sx + 2, po.y * sy + 2);
+    ctx.fillText(po.text, po.x * sx + 1.5, po.y * sy + 1.5);
     ctx.fillStyle = po.color;
     ctx.fillText(po.text, po.x * sx, po.y * sy);
     ctx.restore();
+  });
+
+  // Council Boss State Visual Rings (Super Armor Gold vs Yellow-Flash OPEN! vs Player i-Frame Cyan)
+  [p, e].forEach(f => {
+    if (!f || f.hp <= 0) return;
+    const sc = Math.min(sx, sy);
+    const fx = f.x * sx, fy = f.y * sy;
+    if (f === p && f.iframe > 0) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+      ctx.lineWidth = 2.6 * sc;
+      ctx.beginPath(); ctx.arc(fx, fy - 16 * sc, 26 * sc, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    if (f.boss) {
+      ctx.save();
+      if (f.boss.state === 'VULNERABLE') {
+        const pulse = 0.65 + 0.35 * Math.sin(now * 0.028);
+        ctx.strokeStyle = `rgba(253, 224, 71, ${pulse.toFixed(2)})`;
+        ctx.lineWidth = 3.6 * sc;
+        ctx.beginPath(); ctx.arc(fx, fy - 16 * sc, (34 + pulse * 6) * sc, 0, Math.PI * 2); ctx.stroke();
+      } else if (f.boss.superArmor) {
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.50)';
+        ctx.lineWidth = 2.2 * sc;
+        ctx.beginPath(); ctx.ellipse(fx, fy + 6 * sc, 28 * sc, 10 * sc, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+    }
   });
 
   // Phase 1-3: Arena-Wide Cataclysm Telegraphs & Sweeping Tidal Surf Wave!

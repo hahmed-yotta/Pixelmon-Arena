@@ -187,14 +187,15 @@ function wireControls() {
   }
 
   els.btnRandomTeam.addEventListener('click', () => {
-    const shuffled = [...ROSTER].sort(() => Math.random() - 0.5);
-    state.playerTeamIds = shuffled.slice(0, teamLimit()).map(r => r.id);
+    const pool = ROSTER.filter(r => isFighterUnlocked(r.id)).sort(() => Math.random() - 0.5);
+    state.playerTeamIds = [pool[0].id];
     renderSetupUI();
   });
   els.btnSwapRival.addEventListener('click', () => {
-    const pool = ROSTER.filter(r => !state.playerTeamIds.includes(r.id)).sort(() => Math.random() - 0.5);
-    const fallback = [...ROSTER].sort(() => Math.random() - 0.5);
-    state.enemyTeamIds = (pool.length >= teamLimit() ? pool : fallback).slice(0, teamLimit()).map(r => r.id);
+    const unlocked = ROSTER.filter(r => isFighterUnlocked(r.id));
+    const cur = state.enemyTeamIds[0];
+    const idx = unlocked.findIndex(r => r.id === cur);
+    state.enemyTeamIds = [unlocked[(idx + 1) % unlocked.length].id];
     renderSetupUI();
   });
 
@@ -520,35 +521,18 @@ function wireControls() {
     }
 
     const p = activePlayer(), e = activeEnemy();
-    if (isGuardKey && !ev.repeat && p && (p.stunTimer || 0) <= 0 && (p.guardCd || 0) <= 0 && p.guardBrokenCd <= 0 && p.guardHp > 12) {
-      p.guarding = true;
-      p.guardJustTimer = 0.18;
-      pushInputTape('🛡️ F');
-    }
     if (isPrimary) {
-      if (state.beamClash) { state.beamClash.progress = Math.min(1, state.beamClash.progress + (state.trainerId === 'red' ? 0.092 : 0.075)); sound.tone(680, 0.04, 'square', 0.05); return; }
       if (!ev.repeat) {
-        pushInputTape('⚔️ J');
-        if (p) { p.chargingHeavy = true; p.heavyChargeTimer = 0; }
+        pushInputTape('✨ J');
         if (state.hitstop > 0 || (p && p.cd1 > 0)) bufferPlayerAction('move1');
         else performMove1(p, e, true);
       }
     }
     if (isSpecial) {
-      if (state.beamClash) { state.beamClash.progress = Math.min(1, state.beamClash.progress + (state.trainerId === 'red' ? 0.092 : 0.075)); sound.tone(740, 0.04, 'square', 0.05); return; }
       if (!ev.repeat) {
-        const isQcf = hasQcfMotion();
-        if (isQcf) {
-          pushInputTape('↓→ + K ⚡');
-          state.inputHistory = [];
-          if (state.hitstop > 0 || (p && p.cd2 > 0 && p.cancelWindow <= 0)) bufferPlayerAction('qcf');
-          else performQcfBeam(p, e, true);
-        } else {
-          pushInputTape('✨ K');
-          if (p) { p.chargingSpecial = true; p.specialChargeTimer = 0; }
-          if (state.hitstop > 0 || (p && p.cd2 > 0 && p.cancelWindow <= 0)) bufferPlayerAction('move2');
-          else performMove2(p, e, true, false);
-        }
+        pushInputTape('⚡ K');
+        if (state.hitstop > 0 || (p && p.cd2 > 0)) bufferPlayerAction('move2');
+        else performMove2(p, e, true, false);
       }
     }
     if ((ev.code === 'ShiftLeft' || ev.code === 'ShiftRight' || ev.code === 'KeyL') && !ev.repeat) {
@@ -583,27 +567,6 @@ function wireControls() {
 
   window.addEventListener('keyup', (ev) => {
     state.keys[ev.code] = false;
-    const p = activePlayer(), e = activeEnemy();
-    if (!p) return;
-    const isArrowsPreset = state.settings.controlPreset === 'arrows';
-    if (ev.code === 'KeyF' || (isArrowsPreset && ev.code === 'KeyC')) {
-      if (p.guarding) p.guardCd = 0.85; // Anti-spam Guard Cooldown!
-      p.guarding = false;
-    }
-    if (ev.code === 'KeyJ' || (isArrowsPreset && ev.code === 'KeyZ')) {
-      if (p.chargingHeavy && p.heavyChargeTimer >= 0.34 && state.running && !state.paused && !state.gameOver) {
-        performMove1(p, e, true, true); // Release Charged Heavy!
-      }
-      p.chargingHeavy = false;
-      p.heavyChargeTimer = 0;
-    }
-    if (ev.code === 'KeyK' || (isArrowsPreset && ev.code === 'KeyX')) {
-      if (p.chargingSpecial && p.specialChargeTimer >= 0.32 && state.running && !state.paused && !state.gameOver) {
-        performMove2(p, e, true, true); // Release Empowered Special!
-      }
-      p.chargingSpecial = false;
-      p.specialChargeTimer = 0;
-    }
   });
   window.addEventListener('resize', resizeCanvas);
 }

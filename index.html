@@ -42,19 +42,19 @@
       <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
           <div class="flex items-center gap-2 flex-wrap mb-1.5">
-            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2.5 py-0.5 rounded-full">Interactive Terrain • Weather Alchemy • Mega &amp; G-Max</span>
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2.5 py-0.5 rounded-full">Council Boss Duels • Elemental Arcana • Dodge i-Frames</span>
             <span id="careerStatsBadge" class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">🏆 Wins: 0 • Streak: 0</span>
           </div>
-          <h2 class="text-lg sm:text-xl font-extrabold text-white">Build Your Squad &amp; Master the Arena</h2>
-          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Ignite grass, cool magma into obsidian cover, trigger Weather Alchemy mutations, and practice on Wobbuffet in Dummy Lab.</p>
+          <h2 class="text-lg sm:text-xl font-extrabold text-white">Elemental Council Boss Arena</h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Read boss telegraphs, time your i-frame dash, catch the Yellow-Flash opening, and unleash elemental Signature combos.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2 shrink-0">
           <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800">
-            <button id="mode1v1" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white">1v1</button>
-            <button id="mode3v3" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white">3v3</button>
-            <button id="mode6v6" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white">6v6</button>
-            <button id="modeGauntlet" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-amber-300 hover:text-amber-200" title="4-Round Champion Boss Tower">🏆 Gauntlet</button>
-            <button id="modeTraining" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-cyan-300 hover:text-cyan-200" title="No Cooldowns + Toggleable Mega/G-Max Dummy Mode">🎯 Dummy</button>
+            <button id="mode1v1" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white">⚔️ Boss Battle</button>
+            <button id="mode3v3" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white">3v3</button>
+            <button id="mode6v6" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white">6v6</button>
+            <button id="modeGauntlet" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-bold text-amber-300 hover:text-amber-200">🏆 Gauntlet</button>
+            <button id="modeTraining" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-bold text-cyan-300 hover:text-cyan-200">🎯 Dummy</button>
           </div>
           <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800">
             <button id="diffCasual" class="px-2 py-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white">Casual</button>
@@ -395,28 +395,28 @@
 
         <div class="grid grid-cols-4 sm:flex items-center gap-1.5 sm:gap-2 w-full lg:w-auto">
           <button id="btnMove1" class="touch-btn relative overflow-hidden px-2.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400/50 text-left min-w-[74px] sm:min-w-[110px]">
-            <div class="text-[9px] font-bold uppercase opacity-80">[J] Primary</div>
-            <div id="lblMove1" class="text-xs font-extrabold truncate">Leaf Blade</div>
+            <div class="text-[9px] font-bold uppercase opacity-80">[J/LMB] Basic</div>
+            <div id="lblMove1" class="text-xs font-extrabold truncate">Ember Volley</div>
             <div id="cdMove1" class="absolute inset-0 bg-slate-950/75 hidden items-center justify-center font-pixel text-[10px]"></div>
           </button>
           <button id="btnMove2" class="touch-btn relative overflow-hidden px-2.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white border border-purple-400/50 text-left min-w-[74px] sm:min-w-[110px]">
-            <div class="text-[9px] font-bold uppercase opacity-80">[K] Special</div>
-            <div id="lblMove2" class="text-xs font-extrabold truncate">Energy Ball</div>
+            <div class="text-[9px] font-bold uppercase opacity-80">[K/RMB] Standard</div>
+            <div id="lblMove2" class="text-xs font-extrabold truncate">Flamethrower</div>
             <div id="cdMove2" class="absolute inset-0 bg-slate-950/75 hidden items-center justify-center font-pixel text-[10px]"></div>
           </button>
-          <button id="btnGuard" class="touch-btn relative overflow-hidden px-2.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white border border-teal-400/50 text-left min-w-[68px] sm:min-w-[92px]" title="Hold [F] to Protect Guard. Time right before impact for a Perfect Block (stuns attacker 0.65s)!">
+          <button id="btnGuard" class="hidden touch-btn relative overflow-hidden px-2.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white border border-teal-400/50 text-left min-w-[68px] sm:min-w-[92px]">
             <div class="text-[9px] font-bold uppercase opacity-80">[F] Block</div>
-            <div id="lblGuard" class="text-xs font-extrabold truncate">Guard 🛡️</div>
+            <div id="lblGuard" class="text-xs font-extrabold truncate">Guard</div>
             <div id="cdGuard" class="absolute inset-0 bg-slate-950/75 hidden items-center justify-center font-pixel text-[10px]"></div>
           </button>
-          <button id="btnDash" class="touch-btn relative overflow-hidden px-2.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white border border-cyan-400/50 text-left min-w-[68px] sm:min-w-[92px]" title="[Shift] Speed Dash with brief i-frames. Press [J] mid-dash for a Dash Strike!">
-            <div class="text-[9px] font-bold uppercase opacity-80">[Shift]</div>
-            <div class="text-xs font-extrabold truncate">Dash ⚡</div>
+          <button id="btnDash" class="touch-btn relative overflow-hidden px-2.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white border border-cyan-400/50 text-left min-w-[68px] sm:min-w-[96px]" title="[Shift] i-Frame Dodge Dash — cancels spell end-lag!">
+            <div class="text-[9px] font-bold uppercase opacity-80">[Shift] Dodge</div>
+            <div id="lblDash" class="text-xs font-extrabold truncate">i-Frame Dash ⚡</div>
             <div id="cdDash" class="absolute inset-0 bg-slate-950/75 hidden items-center justify-center font-pixel text-[10px]"></div>
           </button>
-          <button id="btnUlt" class="touch-btn relative overflow-hidden px-2.5 py-2 rounded-xl bg-amber-500/20 text-amber-200 border border-amber-400/40 text-left min-w-[74px] sm:min-w-[112px]">
-            <div class="text-[9px] font-bold uppercase opacity-90">[Space] Ult</div>
-            <div id="lblUlt" class="text-xs font-extrabold truncate">Leaf Storm</div>
+          <button id="btnUlt" class="touch-btn relative overflow-hidden px-2.5 py-2 rounded-xl bg-amber-500/20 text-amber-200 border border-amber-400/40 text-left min-w-[74px] sm:min-w-[118px]">
+            <div class="text-[9px] font-bold uppercase opacity-90">[Space] Signature</div>
+            <div id="lblUlt" class="text-xs font-extrabold truncate">Blast Burn</div>
           </button>
           <button id="btnMega" class="touch-btn relative overflow-hidden px-2.5 py-2 rounded-xl bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/40 text-left min-w-[74px] sm:min-w-[104px] pointer-events-none">
             <div class="text-[9px] font-bold uppercase opacity-90">Auto Mega</div>

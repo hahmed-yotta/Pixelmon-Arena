@@ -64,6 +64,14 @@ function updateFighterState(f, dt, isPlayer) {
   f.cd1 = Math.max(0, f.cd1 - cdRate);
   f.cd2 = Math.max(0, f.cd2 - cdRate * sunCdMult);
   f.cdDash = Math.max(0, f.cdDash - cdRate);
+  f.cdUlt = Math.max(0, (f.cdUlt || 0) - cdRate);
+  // Wizard of Legend Signature Charge Decay (drains if you stop landing hits for >1.45s)
+  if ((f.ultCharge || 0) > 0 && isPlayer) {
+    f.ultDecayGrace = Math.max(0, (f.ultDecayGrace || 0) - dt);
+    if (f.ultDecayGrace <= 0) {
+      f.ultCharge = Math.max(0, f.ultCharge - 6.5 * dt);
+    }
+  }
   if (state.mode === 'training' && isPlayer) {
     f.cd1 = 0;
     f.cd2 = 0;
@@ -156,28 +164,9 @@ function updateFighterState(f, dt, isPlayer) {
   f.cancelWindow = Math.max(0, (f.cancelWindow || 0) - dt);
   f.guardJustTimer = Math.max(0, (f.guardJustTimer || 0) - dt);
   f.guardBrokenCd = Math.max(0, (f.guardBrokenCd || 0) - dt);
-  if (f.guarding) {
-    f.guardHp = Math.max(0, f.guardHp - dt * 24);
-    if (f.guardHp <= 0) { f.guarding = false; f.guardBrokenCd = 2.0; }
-  } else {
-    f.guardHp = Math.min(100, f.guardHp + dt * 16);
-  }
-  if (f.chargingHeavy) {
-    f.heavyChargeTimer = (f.heavyChargeTimer || 0) + dt;
-    if (f.heavyChargeTimer >= 0.58 && rival && rival.hp > 0) {
-      f.chargingHeavy = false;
-      f.heavyChargeTimer = 0;
-      performMove1(f, rival, isPlayer, true);
-    }
-  }
-  if (f.chargingSpecial) {
-    f.specialChargeTimer = (f.specialChargeTimer || 0) + dt;
-    if (f.specialChargeTimer >= 0.58 && rival && rival.hp > 0) {
-      f.chargingSpecial = false;
-      f.specialChargeTimer = 0;
-      performMove2(f, rival, isPlayer, true);
-    }
-  }
+  f.guarding = false;
+  f.chargingHeavy = false;
+  f.chargingSpecial = false;
   // Dynamic Mid-Battle Evolution!
   if (state.evolutionMode && (f.evoExp || 0) >= 48 && typeof evolveFighterStage === 'function') {
     f.evoExp = 0;
@@ -1137,6 +1126,14 @@ function updateGame(rawDt) {
     if (state.keys['KeyD'] || state.keys['ArrowRight'] || state.touchDirs.right) ix += 1;
 
     let spdMult = 1.0;
+    if (ix !== 0 || iy !== 0) {
+      p.sprintTimer = (p.sprintTimer || 0) + dt;
+      p.isSprinting = p.sprintTimer >= 0.65;
+      if (p.isSprinting) spdMult *= 1.20; // Wizard of Legend Sprint Momentum!
+    } else {
+      p.sprintTimer = 0;
+      p.isSprinting = false;
+    }
     if (p.slowStart) spdMult *= 0.62;
     else if (p.slowStartAwakened) spdMult *= 1.08;
     if ((p.hitStun || 0) > 0) spdMult *= 0.15;

@@ -32,7 +32,13 @@ function renderStatusBadges(f) {
   const fElev = (typeof getElevAt === 'function') ? getElevAt(f.x, f.y) : 0;
   if (fElev > 0) out.push('<span class="text-[10px] px-1 rounded bg-amber-500/20 text-amber-200 font-bold">⛰️HIGH</span>');
   else if (fElev < 0) out.push('<span class="text-[10px] px-1 rounded bg-slate-700/70 text-slate-300 font-bold">🕳️LOW</span>');
-  if (f.guarding) out.push(`<span class="text-[10px] px-1 rounded bg-cyan-500/35 text-cyan-200 font-bold border border-cyan-400/50">🛡️GUARD ${Math.round(f.guardHp)}%</span>`);
+  if (f.boss) {
+    const bs = f.boss.state;
+    out.push(`<span class="text-[10px] px-1 rounded bg-rose-500/30 text-rose-200 font-bold border border-rose-400/50">👑 P${f.boss.phase}</span>`);
+    if (bs === 'VULNERABLE') out.push('<span class="text-[10px] px-1 rounded bg-yellow-400/40 text-yellow-100 font-black border border-yellow-300 animate-pulse">⚡ OPEN!</span>');
+    else if (bs === 'STAGGERED') out.push('<span class="text-[10px] px-1 rounded bg-amber-500/40 text-amber-100 font-black border border-amber-300">💥 STAGGERED</span>');
+    else if (f.boss.superArmor) out.push('<span class="text-[10px] px-1 rounded bg-amber-500/20 text-amber-300 font-bold border border-amber-400/40">🛡️ ARMOR</span>');
+  }
   if (f.slowStart) out.push(`<span class="text-[10px] px-1 rounded bg-slate-700/80 text-amber-300 font-bold border border-amber-400/50">⏳SLOW START ${f.perfectBlockStreak || 0}/5</span>`);
   else if (f.slowStartAwakened) out.push('<span class="text-[10px] px-1 rounded bg-amber-500/35 text-amber-200 font-bold border border-amber-400/70">⚡AWAKENED</span>');
   if (f.phasedInTerrain) out.push(`<span class="text-[10px] px-1 rounded bg-purple-500/35 text-purple-200 font-bold border border-purple-400/50">👻HIDE ${f.phaseHideTimer.toFixed(1)}s</span>`);
@@ -167,11 +173,14 @@ function openFighterInspector(id) {
 }
 
 function renderSetupUI() {
-  const limit = teamLimit();
-  if (state.playerTeamIds.length > limit) state.playerTeamIds = state.playerTeamIds.slice(0, limit);
-  if (state.enemyTeamIds.length > limit) state.enemyTeamIds = state.enemyTeamIds.slice(0, limit);
+  state.mode = '1v1'; // Boss Battle focus
+  const unlockedPool = ROSTER.filter(r => isFighterUnlocked(r.id));
+  const limit = 1;
+  state.playerTeamIds = state.playerTeamIds.filter(id => isFighterUnlocked(id)).slice(0, limit);
+  if (!state.playerTeamIds.length) state.playerTeamIds = [unlockedPool[0].id];
+  state.enemyTeamIds = state.enemyTeamIds.filter(id => isFighterUnlocked(id)).slice(0, limit);
   while (state.enemyTeamIds.length < limit) {
-    const pick = ROSTER.find(r => !state.enemyTeamIds.includes(r.id) && !state.playerTeamIds.includes(r.id)) || ROSTER[state.enemyTeamIds.length];
+    const pick = unlockedPool.find(r => !state.enemyTeamIds.includes(r.id) && !state.playerTeamIds.includes(r.id)) || unlockedPool[0];
     state.enemyTeamIds.push(pick.id);
   }
 
@@ -265,43 +274,62 @@ function renderSetupUI() {
       || f.move1.name.toLowerCase().includes(q)
       || f.move2.name.toLowerCase().includes(q)
       || f.ult.name.toLowerCase().includes(q);
-  });
+  }).sort((a, b) => (isFighterUnlocked(b.id) ? 1 : 0) - (isFighterUnlocked(a.id) ? 1 : 0));
 
   els.rosterGrid.innerHTML = filteredRoster.length ? filteredRoster.map(f => {
-    const selected = state.playerTeamIds.includes(f.id);
+    const unlocked = isFighterUnlocked(f.id);
+    const selected = unlocked && state.playerTeamIds.includes(f.id);
+    const isBoss = unlocked && state.enemyTeamIds.includes(f.id);
     const isShiny = state.shinyMode || state.shinyRosterIds.includes(f.id);
     const tc = TYPE_COLORS[f.type];
-    const evoLine = (typeof EVOLUTION_LINES !== 'undefined') ? EVOLUTION_LINES[f.id] : null;
+    const evoLine = unlocked && (typeof EVOLUTION_LINES !== 'undefined') ? EVOLUTION_LINES[f.id] : null;
     const stageIdx = evoLine ? (state.evolutionMode ? 0 : (state.selectedStages[f.id] !== undefined ? state.selectedStages[f.id] : evoLine.length - 1)) : 0;
     const activeStage = evoLine ? evoLine[stageIdx] : { dex: f.dex, name: f.name };
     const stagePips = evoLine ? `<div class="flex items-center justify-center gap-1 mt-1">${evoLine.map((st, idx) =>
       `<span data-evo-fighter="${f.id}" data-evo-idx="${idx}" title="Play as ${st.name}" class="inline-flex items-center justify-center w-6 h-6 rounded-md border ${idx === stageIdx ? 'border-emerald-400 bg-emerald-500/25' : 'border-slate-700 bg-slate-950/70 hover:border-slate-500'} cursor-pointer"><img src="${getPmdPortraitUrl(st.dex, 'normal')}" class="w-5 h-5 pixelated" alt="${st.name}" /></span>`
     ).join('')}</div>` : '';
+    const cardCls = !unlocked
+      ? 'border-slate-800/70 bg-slate-950/60 opacity-40 grayscale cursor-not-allowed'
+      : (selected ? 'border-amber-400 bg-indigo-950/60 shadow-lg shadow-amber-500/15' : 'border-slate-800 bg-slate-900/80 hover:border-slate-600');
     return `
-      <button data-fighter="${f.id}" class="roster-card relative text-left rounded-2xl p-3 border-2 ${selected ? 'border-amber-400 bg-indigo-950/60 shadow-lg shadow-amber-500/15' : 'border-slate-800 bg-slate-900/80 hover:border-slate-600'}">
+      <button ${unlocked ? `data-fighter="${f.id}"` : 'disabled'} class="roster-card relative text-left rounded-2xl p-3 border-2 ${cardCls}">
+        ${!unlocked ? '<div class="absolute inset-x-2 top-2 z-10 flex justify-end"><span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-slate-900/95 text-slate-300 border border-slate-700">🔒 TUNING</span></div>' : ''}
         <div class="flex items-start justify-between gap-1">
           <div class="min-w-0">
-            <div class="font-extrabold text-sm text-white truncate">${isShiny ? '✨' : ''}${activeStage.name}</div>
-            <div class="text-[11px] text-slate-400 truncate">${f.role}</div>
+            <div class="font-extrabold text-sm text-white truncate">${isShiny && unlocked ? '✨' : ''}${activeStage.name}</div>
+            <div class="text-[11px] text-slate-400 truncate">${unlocked ? f.role : 'Locked — Combat Tuning'}</div>
           </div>
-          <div class="flex items-center gap-1 shrink-0">
+          <div class="flex items-center gap-1 shrink-0 ${!unlocked ? 'invisible' : ''}">
             <span data-inspect-fighter="${f.id}" title="Inspect ${f.name} stats & moves" class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-slate-800 hover:bg-sky-600 text-[10px] text-sky-300 hover:text-white border border-slate-700 cursor-pointer">ℹ️</span>
             <span class="text-[10px] font-bold px-1.5 py-0.5 rounded" style="background:${tc.bg}25;color:${tc.text}">${f.type}</span>
           </div>
         </div>
         <div class="h-24 flex flex-col items-center justify-center my-1">
-          <img src="${getPmdPortraitUrl(activeStage.dex, 'normal', false, false, isShiny)}" data-step="0" onerror="window.handleSpriteErr(this, ${activeStage.dex}, '${f.id}')" alt="${activeStage.name}" class="w-14 h-14 rounded-xl border ${isShiny ? 'border-amber-400/80 shadow-amber-400/30' : 'border-slate-700/80'} bg-slate-950/80 pixelated shadow-md" />
+          <img src="${getPmdPortraitUrl(activeStage.dex, 'normal', false, false, isShiny && unlocked)}" data-step="0" onerror="window.handleSpriteErr(this, ${activeStage.dex}, '${f.id}')" alt="${activeStage.name}" class="w-14 h-14 rounded-xl border ${isShiny && unlocked ? 'border-amber-400/80 shadow-amber-400/30' : 'border-slate-700/80'} bg-slate-950/80 pixelated shadow-md" />
           ${stagePips}
         </div>
         <div class="text-[10px] text-slate-300 space-y-0.5 border-t border-slate-800 pt-1.5">
           <div class="flex justify-between"><span>HP ${f.hp}</span><span>SPD ${f.speed}</span></div>
           <div class="text-sky-300 font-semibold truncate">◆ ${f.passiveName}</div>
           <div class="text-slate-400 truncate">${f.move1.name} • ${f.move2.name}</div>
-          <div class="text-amber-300 font-semibold truncate">★ ${f.ult.name}</div>
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-amber-300 font-semibold truncate">★ ${f.ult.name}</span>
+            ${unlocked ? `<span data-set-boss="${f.id}" title="Set ${f.name} as Boss Opponent" class="px-1.5 py-0.5 rounded text-[9px] font-black cursor-pointer border ${isBoss ? 'bg-rose-500/30 text-rose-200 border-rose-400' : 'bg-slate-800 hover:bg-rose-600/40 text-slate-300 border-slate-700'}">${isBoss ? '👑 BOSS' : 'VS'}</span>` : ''}
+          </div>
         </div>
       </button>
     `;
   }).join('') : `<div class="col-span-full text-center py-8 text-xs text-slate-400">No Pokémon match your filter.</div>`;
+
+  els.rosterGrid.querySelectorAll('[data-set-boss]').forEach(btn => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      sound.init();
+      state.enemyTeamIds = [btn.dataset.setBoss];
+      sound.tone(420, 0.06, 'triangle', 0.06);
+      renderSetupUI();
+    });
+  });
 
   els.rosterGrid.querySelectorAll('[data-inspect-fighter]').forEach(btn => {
     btn.addEventListener('click', (ev) => {
@@ -411,7 +439,11 @@ function createFighterInstance(id, x, y, facing) {
     matchKOs: 0,
     megaTimer: 0,
     megaDuration: 14,
-    cd1: 0, cd2: 0, cdDash: 0,
+    cd1: 0, cd2: 0, cdDash: 0, cdUlt: 0,
+    ultDecayGrace: 0,
+    sprintTimer: 0,
+    isSprinting: false,
+    boss: null,
     dashCharges: base.dashCharges || 1,
     maxDashCharges: base.dashCharges || 1,
     dashTimer: 0, dashVx: 0, dashVy: 0,
@@ -678,10 +710,16 @@ function syncHUD() {
 
   if (pUlt >= 100) {
     els.btnUlt.classList.add('ult-ready', 'bg-gradient-to-r', 'from-amber-500', 'to-orange-500', 'text-slate-950');
-    els.btnUlt.classList.remove('bg-amber-500/20', 'text-amber-200');
+    els.btnUlt.classList.remove('bg-amber-500/20', 'text-amber-200', 'opacity-60');
+    els.lblUlt.textContent = `★ ${p.ult.name}`;
+  } else if ((p.cdUlt || 0) <= 0) {
+    els.btnUlt.classList.remove('ult-ready', 'from-amber-500', 'to-orange-500', 'text-slate-950', 'opacity-60');
+    els.btnUlt.classList.add('bg-amber-500/25', 'text-amber-100');
+    els.lblUlt.textContent = p.ult.name;
   } else {
     els.btnUlt.classList.remove('ult-ready', 'bg-gradient-to-r', 'from-amber-500', 'to-orange-500', 'text-slate-950');
-    els.btnUlt.classList.add('bg-amber-500/20', 'text-amber-200');
+    els.btnUlt.classList.add('bg-amber-500/20', 'text-amber-200', 'opacity-60');
+    els.lblUlt.textContent = `${p.ult.name} (${p.cdUlt.toFixed(1)}s)`;
   }
 
   const showCd = (el, val) => {
@@ -799,9 +837,26 @@ function startBattle(keepGauntletSquad = false) {
   if (state.mode === 'training' && state.dummyMode !== 'rival_spar') {
     state.enemySquad = [createWobbuffetDummyInstance(state.worldW * 0.5 + 190, ey0)];
   } else {
-    state.enemySquad  = state.enemyTeamIds.map(id => {
-      const inst = createFighterInstance(id, state.worldW * 0.5 + 190, ey0, -1);
-      inst.isShiny = Math.random() < 0.10; // 10% rare wild Shiny rival!
+    state.enemySquad = state.enemyTeamIds.map(id => {
+      const inst = createFighterInstance(id, state.worldW * 0.5 + 210, ey0, -1);
+      inst.isShiny = Math.random() < 0.10;
+      // Scale enemy into an Elemental Council Boss!
+      const diffMult = state.difficulty === 'casual' ? 2.4 : (state.difficulty === 'ace' ? 3.4 : (state.difficulty === 'champion' ? 4.0 : 3.0));
+      const bossHp = Math.round(inst.hp * (diffMult / 1.45));
+      inst.maxHp = bossHp;
+      inst.hp = bossHp;
+      inst.boss = {
+        phase: 1,
+        state: 'COMBO',      // 'COMBO' | 'TELEGRAPH' | 'VULNERABLE' | 'STAGGERED' | 'RESET'
+        attacksLeft: 3,
+        timer: 0.75,
+        staggerDmg: 0,
+        staggerCap: Math.round(bossHp * 0.22),
+        superArmor: true,
+        pendingAttack: null,
+        yellowFlash: 0,
+        lastPattern: ''
+      };
       return inst;
     });
   }
@@ -809,6 +864,7 @@ function startBattle(keepGauntletSquad = false) {
   state.playerIdx = 0;
   state.enemyIdx = 0;
   state.projectiles = [];
+  state.bossTelegraphs = [];
   state.slashes = [];
   state.beams = [];
   state.hazards = [];

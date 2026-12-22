@@ -73,3 +73,17 @@ Plan file: brain/.../hit_combo_plan.md. Implemented in js/combat.js, engine.js, 
 - Antigravity MCP servers live in `C:\Users\hasan_ilivu88\.gemini\config\mcp_config.json`:
   - `ollama` -> `tools/ollama_mcp.ps1` (`ollama_chat`, `ollama_list_models`; `think: false` default for Qwen 3.5).
   - `hermes` -> `tools/hermes_mcp.ps1` (`hermes_ask`, `hermes_status`, `hermes_sessions` -> `%LOCALAPPDATA%\hermes\bin\hermes.exe`).
+
+## 9. UPDATE 2026-12-22: GITHUB SETUP + WIZARD OF LEGEND BOSS BATTLE OVERHAUL
+- GitHub Repo: `https://github.com/hahmed-yotta/Pixelmon-Arena` (branch `main`, GitHub Pages live at `https://hahmed-yotta.github.io/Pixelmon-Arena/`).
+- Curated 4-Caster Roster (`ACTIVE_ROSTER_IDS`: `charizard`, `blastoise`, `mewtwo`, `deoxys`); remaining 20 fighters grayed out (`🔒 TUNING`) until combat is dialed in and a dedicated melee combat system is built.
+- Modes streamlined to **Boss Battle** only; removed `[F]` Guard/Block and all melee swings.
+- **Wizard of Legend Combat (`js/combat.js`, `js/engine.js`, `js/main.js`, `js/data.js`)**:
+  - 3-Hit Ranged Basic Arcana (`J`/`LMB`, 0s CD, dash-cancelable Finisher end-lag: Twin-Flare, Splash Orb, Piercing Mind Lance, Tri-Spread Cosmic Star).
+  - Balanced i-Frame Dodge Dash (`Shift`/`L`, `0.24s–0.26s` i-frames, `1.35s–1.55s` CD, 1 charge, cancels spell recovery).
+  - Sprint Momentum (`0.65s` continuous walk -> `+20%` speed).
+  - Standard Arcana (`K`/`RMB`, `4.8s–5.2s` CD) & Signature Arcana (`Space`/`U`, `8.5s–9.0s` CD OR Charged at 100% with `0.65s` i-frames + `1.45s` grace / `-6.5/s` decay).
+- **Council Boss State Machine (`js/ai.js`, `js/renderer.js`)**:
+  - `COMBO` -> `TELEGRAPH` (`line`, `cone`, `ring`, `dash_lane` ground indicators) -> `VULNERABLE` (Yellow-Flash `⚡ OPEN!`) -> `STAGGERED` (`1.30x` punish, `2.6s` or `22%` max HP anti-infinite cap) -> `RESET` (safe pushback + Armor Up).
+  - Phase scaling at `100%` (3 attacks) / `65%` (4 attacks) / `35%` (5 attacks).
+- **Visual De-Clutter**: Disabled overhead clouds and wild ambient Pokémon, cut particle cap `240->80`, capped popups at `5` (`10px`), scaled projectiles `3.1x->2.0x`.
