@@ -315,9 +315,18 @@ function updateEnemyAI(dt) {
   mx += (-dy / dist) * 0.55 * (e.aiStrafeDir || 1);
   my += (dx / dist) * 0.55 * (e.aiStrafeDir || 1);
   const ml = Math.hypot(mx, my) || 1;
-  const spd = e.speed * (b.phase >= 3 ? 1.05 : 0.90);
-  e.vx = (mx / ml) * spd;
-  e.vy = (my / ml) * spd;
+  const isHeavyBoss = !!(e.isHeavy || e.style === 'juggernaut' || e.id === 'blastoise');
+  const spd = e.speed * (isHeavyBoss ? (b.phase >= 3 ? 0.92 : 0.82) : (b.phase >= 3 ? 1.05 : 0.90));
+  const tgtVx = (mx / ml) * spd;
+  const tgtVy = (my / ml) * spd;
+  if (isHeavyBoss) {
+    const bossBlend = Math.min(1, 7.5 * dt);
+    e.vx = (e.vx || 0) + (tgtVx - (e.vx || 0)) * bossBlend;
+    e.vy = (e.vy || 0) + (tgtVy - (e.vy || 0)) * bossBlend;
+  } else {
+    e.vx = tgtVx;
+    e.vy = tgtVy;
+  }
   e.moving = true;
   moveFighterWithElevation(e, e.x + e.vx * dt, e.y + e.vy * dt);
   resolveFighterRockCollision(e);

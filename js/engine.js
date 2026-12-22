@@ -291,7 +291,8 @@ function updateFighterState(f, dt, isPlayer) {
     if (sw.timer <= 0) f.activeSwing = null;
   }
 
-  f.animTime += dt * (f.animState === 'Attack' ? 1.45 : (f.animState === 'Walk' ? 1.28 : 1.0));
+  const isHeavyWalk = !!(f.isHeavy || f.style === 'juggernaut' || f.id === 'blastoise');
+  f.animTime += dt * (f.animState === 'Attack' ? 1.45 : (f.animState === 'Walk' ? (isHeavyWalk ? 0.82 : 1.28) : 1.0));
   if (f.animLock > 0) f.animLock = Math.max(0, f.animLock - dt);
   else f.animState = f.moving ? 'Walk' : 'Idle';
 
@@ -1111,13 +1112,18 @@ function updateGame(rawDt) {
     const cdKey = idx === 0 ? 'footstepCdP' : 'footstepCdE';
     state[cdKey] = Math.max(0, (state[cdKey] || 0) - dt);
     const spdNow = Math.hypot(f.vx || 0, f.vy || 0);
+    const isHeavyStep = !!(f.isHeavy || f.style === 'juggernaut' || f.id === 'blastoise');
     const isWalking = (f.moving || spdNow > 36) && !f.isFlying && !f.dashFlying && (f.airTimer || 0) <= 0;
     if (isWalking && state[cdKey] <= 0) {
-      state[cdKey] = 0.17;
+      state[cdKey] = isHeavyStep ? 0.28 : 0.17;
       f.stepSide = -(f.stepSide || 1);
-      const perpX = -Math.sin(f.faceAngle || 0) * 5 * f.stepSide;
-      const perpY = Math.cos(f.faceAngle || 0) * 3 * f.stepSide;
+      const perpX = -Math.sin(f.faceAngle || 0) * (isHeavyStep ? 7 : 5) * f.stepSide;
+      const perpY = Math.cos(f.faceAngle || 0) * (isHeavyStep ? 4 : 3) * f.stepSide;
       const fx = f.x + perpX, fy = f.y + 4 + perpY;
+      if (isHeavyStep) {
+        spawnParticles(fx, fy, '#cbd5e1', 3, 52);
+        if (idx === 0) sound.tone(72 + Math.random() * 12, 0.048, 'triangle', 0.032, 42);
+      }
 
       // Brush past nearby trees -> shake canopy & shed falling leaves!
       if (state.trees) {
@@ -1193,10 +1199,11 @@ function updateGame(rawDt) {
     if (state.keys['KeyD'] || state.keys['ArrowRight'] || state.touchDirs.right) ix += 1;
 
     let spdMult = 1.0;
+    const isHeavyMover = !!(p.isHeavy || p.style === 'juggernaut' || p.id === 'blastoise');
     if (ix !== 0 || iy !== 0) {
       p.sprintTimer = (p.sprintTimer || 0) + dt;
-      p.isSprinting = p.sprintTimer >= 0.65;
-      if (p.isSprinting) spdMult *= 1.20; // Wizard of Legend Sprint Momentum!
+      p.isSprinting = p.sprintTimer >= (isHeavyMover ? 1.05 : 0.65);
+      if (p.isSprinting) spdMult *= (isHeavyMover ? 1.12 : 1.20); // Wizard of Legend Sprint Momentum (heavier ramp for tanks)
     } else {
       p.sprintTimer = 0;
       p.isSprinting = false;
@@ -1230,15 +1237,18 @@ function updateGame(rawDt) {
     if (onIce && p.id === 'weavile') spdMult *= 1.22;
     if (pTile && pTile.tile.kind === 'starlight_clover') spdMult *= 1.12;
 
-    // Phase 4: Snappy Movement Inertia & Reversal Skid Dust!
+    // Phase 4: Movement Inertia & Reversal Skid Dust (Heavy tanks have weighty ramp-up & braking!)
     const len = Math.hypot(ix, iy);
     const targetVx = len > 0 ? (ix / len) * p.speed * spdMult : 0;
     const targetVy = len > 0 ? (iy / len) * p.speed * spdMult : 0;
     const prevSpd = Math.hypot(p.vx || 0, p.vy || 0);
-    if (len > 0 && prevSpd > 140 && ((p.vx * targetVx + p.vy * targetVy) / (prevSpd * p.speed * spdMult)) < -0.35) {
-      spawnParticles(p.x, p.y + 4, onIce ? '#cffafe' : '#cbd5e1', 3, 75);
+    const skidThreshold = isHeavyMover ? 95 : 140;
+    if (len > 0 && prevSpd > skidThreshold && ((p.vx * targetVx + p.vy * targetVy) / (prevSpd * Math.max(1, p.speed * spdMult))) < -0.35) {
+      spawnParticles(p.x, p.y + 4, onIce ? '#cffafe' : '#cbd5e1', isHeavyMover ? 5 : 3, isHeavyMover ? 88 : 75);
     }
-    const accel = onIce && p.type !== 'ICE' ? 5.5 : 22.0;
+    const accel = (onIce && p.type !== 'ICE')
+      ? 5.5
+      : (isHeavyMover ? (len > 0 ? 7.5 : 10.5) : 22.0);
     const blend = Math.min(1, accel * dt);
     p.vx = (p.vx || 0) + (targetVx - (p.vx || 0)) * blend;
     p.vy = (p.vy || 0) + (targetVy - (p.vy || 0)) * blend;

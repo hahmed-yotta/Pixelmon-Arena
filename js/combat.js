@@ -214,6 +214,20 @@ function awakenRegigigas(f) {
 }
 
 // ==================== SPRITE-ALIGNED HITBOX & HURTBOX HELPERS ====================
+function getSpriteFootFrac(f, animState) {
+  if (!f) return 0.38;
+  // Blastoise (dex 9, base & Mega) has ~30-38% transparent bottom margin in 40px PMD frames;
+  // anchor by actual opaque feet so he stays firmly planted on his ground shadow!
+  if (f.dex === 9 || f.id === 'blastoise') {
+    const st = animState || f.animState || 'Idle';
+    if (st === 'Walk') return 0.19;
+    if (st === 'Attack') return 0.24;
+    if (st === 'Hurt') return 0.11;
+    return 0.16; // Idle / Charge
+  }
+  return 0.38;
+}
+
 function getFighterHitbox(f) {
   if (!f) return { x: 0, y: 0, r: 22, footY: 0, visH: 60 };
   const loreSc = (typeof getLoreScale === 'function') ? getLoreScale(f.dex, !!f.isMega, !!f.isDynamax) : (f.isMega ? 1.1 : 1.0);
@@ -231,7 +245,8 @@ function getFighterHitbox(f) {
   }
   const visH = frameH * 2.66 * loreSc;
   const footY = f.y + 5 - flyLift;
-  const cy = footY - visH * 0.38;
+  const footFrac = getSpriteFootFrac(f, f.animState);
+  const cy = footY - visH * footFrac;
   const r = Math.max(20, Math.min(54, Math.round(visH * 0.28)));
   return { x: f.x, y: cy, r, footY, visH };
 }
@@ -1486,7 +1501,8 @@ function performDash(actor, dx, dy) {
   }
 
   // ---- MOMENTUM DASHES (Sceptile, Charizard, Blastoise, Lucario, Blaziken, Garchomp) ----
-  const spdRatio = actor.speed / 235;
+  const isHeavyDash = !!(actor.isHeavy || actor.style === 'juggernaut' || actor.id === 'blastoise');
+  const spdRatio = isHeavyDash ? Math.max(0.82, actor.speed / 235) : (actor.speed / 235);
   actor.dashTimer = actor.id === 'blaziken' ? 0.14 : (0.16 + 0.055 * spdRatio);
   actor.iframe = actor.dashTimer + 0.11;
   actor.afterimageTick = 0;

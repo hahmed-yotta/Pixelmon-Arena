@@ -195,23 +195,28 @@ function drawPmdFighterOnCanvas(f, sx, sy) {
   const loreSc = (typeof getLoreScale === 'function') ? getLoreScale(f.dex, !!f.isMega, !!f.isDynamax) : (f.isMega ? 1.1 : 1.0);
   const sc = Math.min(sx, sy);
   const baseScale = 2.66 * loreSc * sc;
-  // Expressive Idle breathing rhythm + snappy Attack/Charge squash & stretch!
+  // Expressive Idle breathing rhythm + snappy Attack/Charge squash & stretch + Heavy Tank stomp weight!
+  const isHeavyTank = !!(f.isHeavy || f.style === 'juggernaut' || f.id === 'blastoise');
   const idleBreath = (!f.moving && f.animState === 'Idle') ? Math.sin(performance.now() * 0.0055 + f.dex) * 0.032 : 0;
   const gmaxChubbyX = (f.isMega && f.isDynamax && f.id === 'pikachu') ? 1.18 : 1.0;
-  const stretchX = ((f.lungeTimer > 0 ? 1.14 : (f.chargingHeavy && f.heavyChargeTimer > 0.12 ? 0.92 : 1.0)) - idleBreath * 0.6) * gmaxChubbyX;
-  const stretchY = (f.lungeTimer > 0 ? 0.92 : (f.chargingHeavy && f.heavyChargeTimer > 0.12 ? 1.08 : 1.0)) + idleBreath;
-  const dw = anim.fw * baseScale * stretchX;
-  const dh = anim.fh * baseScale * stretchY;
-
   const elevLift = getElevAt(f.x, f.y) * 9;
   const airLift = (f.airTimer || 0) > 0 ? Math.sin(Math.PI * (1 - f.airTimer / Math.max(0.01, f.airMax || 0.6))) * 46 : 0;
   const flyLift = (f.dashFlying ? 14 : (f.isFlying ? 10 : 0)) + elevLift + airLift;
-  const walkStepBob = (!f.isFlying && !f.dashFlying && airLift <= 0 && f.moving && f.animState === 'Walk')
-    ? Math.abs(Math.sin(f.animTime * 11)) * 2.4 : 0;
+  const groundedWalk = !f.isFlying && !f.dashFlying && airLift <= 0 && f.moving && f.animState === 'Walk';
+  const heavyStomp = (groundedWalk && isHeavyTank) ? Math.pow(Math.abs(Math.cos(f.animTime * 6.5)), 3) : 0;
+  const stretchX = ((f.lungeTimer > 0 ? 1.14 : (f.chargingHeavy && f.heavyChargeTimer > 0.12 ? 0.92 : 1.0)) - idleBreath * 0.6 + heavyStomp * 0.045) * gmaxChubbyX;
+  const stretchY = (f.lungeTimer > 0 ? 0.92 : (f.chargingHeavy && f.heavyChargeTimer > 0.12 ? 1.08 : 1.0)) + idleBreath - heavyStomp * 0.045;
+  const dw = anim.fw * baseScale * stretchX;
+  const dh = anim.fh * baseScale * stretchY;
+
+  const walkStepBob = groundedWalk
+    ? (isHeavyTank ? Math.abs(Math.sin(f.animTime * 6.5)) * 0.65 : Math.abs(Math.sin(f.animTime * 11)) * 2.4)
+    : 0;
   const cx = Math.round(f.x * sx);
-  // Anchor grounded sprites cleanly onto their shadow at (f.y + 5) so they walk ON the ground instead of hovering!
+  // Anchor grounded sprites cleanly onto their shadow at (f.y + 5) using per-sprite opaque foot offset!
   const footY = (f.y + 5 - flyLift - walkStepBob) * sy;
-  const cy = Math.round(footY - dh * 0.38);
+  const footFrac = (typeof getSpriteFootFrac === 'function') ? getSpriteFootFrac(f, f.animState) : 0.38;
+  const cy = Math.round(footY - dh * footFrac);
 
   // Behind-layer 8-direction Mega/G-Max pixel silhouette attachment
   drawMegaSilhouetteOverlay(f, cx, cy, dw, dh, sc, row, true);
@@ -1435,13 +1440,14 @@ function renderArena() {
     if (!f || f.hp <= 0) { el.style.display = 'none'; return; }
     // Directional Cast Shadow scaled to each Pokémon's lore size, launch height & elevation!
     const isAirborne = !!(f.isFlying || f.dashFlying || (f.airTimer || 0) > 0);
+    const isHeavyShadow = !isAirborne && !!(f.isHeavy || f.style === 'juggernaut' || f.id === 'blastoise');
     const loreSc = (typeof getLoreScale === 'function') ? getLoreScale(f.dex, !!f.isMega, !!f.isDynamax) : 1.0;
     const shScale = (isAirborne ? 0.68 : 1.0) * Math.max(0.65, Math.min(1.55, loreSc));
     const shTint = state.arenaKey === 'obsidian_gorge' ? 'rgba(30, 10, 5, 0.52)'
-      : (state.arenaKey === 'glacial_cavern' ? 'rgba(15, 28, 56, 0.45)' : 'rgba(0, 0, 0, 0.46)');
+      : (state.arenaKey === 'glacial_cavern' ? 'rgba(15, 28, 56, 0.45)' : (isHeavyShadow ? 'rgba(0, 0, 0, 0.56)' : 'rgba(0, 0, 0, 0.46)'));
     ctx.fillStyle = shTint;
     ctx.beginPath();
-    ctx.ellipse((f.x + (isAirborne ? 8 : 3)) * sx, (f.y + 5) * sy, 25 * shScale * sx, 9.5 * shScale * sy, 0.08, 0, Math.PI * 2);
+    ctx.ellipse((f.x + (isAirborne ? 8 : (isHeavyShadow ? 0 : 3))) * sx, (f.y + 5) * sy, (isHeavyShadow ? 29 : 25) * shScale * sx, (isHeavyShadow ? 11 : 9.5) * shScale * sy, isHeavyShadow ? 0 : 0.08, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = f.statuses.root > 0 ? '#4ade80' : (isPlayer ? 'rgba(99, 102, 241, 0.85)' : 'rgba(244, 63, 94, 0.85)');
     ctx.lineWidth = f.statuses.root > 0 ? 3.5 : 2;

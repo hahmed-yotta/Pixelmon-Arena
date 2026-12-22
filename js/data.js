@@ -78,9 +78,9 @@ const ROSTER = [
   },
   {
     id: 'blastoise', name: 'Blastoise', dex: 9, type: 'WATER',
-    role: 'Tide Sovereign (Caster)', style: 'juggernaut',
+    role: 'Tide Sovereign (Tank Caster)', style: 'juggernaut', isHeavy: true,
     passiveName: 'Shell Guard', dashName: 'Rapid Spin', dashCharges: 1, dashCd: 1.55,
-    hp: 148, speed: 218, color: '#3b82f6',
+    hp: 148, speed: 158, color: '#3b82f6',
     move1: { name: 'Water Pulse', kind: 'ranged_basic', vfx: 'hydro_pump', damage: 14, cd: 0.38, speed: 520, radius: 11, range: 440, color: '#60a5fa', type: 'WATER' },
     move2: { name: 'Hydro Pump', kind: 'beam', vfx: 'hydro_pump', damage: 28, cd: 5.2, speed: 580, radius: 16, color: '#38bdf8', type: 'WATER' },
     ult:   { name: 'Hydro Cannon', kind: 'mega_beam', vfx: 'hydro_cannon', damage: 45, cd: 8.8, radius: 205, color: '#0ea5e9', type: 'WATER' },
