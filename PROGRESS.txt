@@ -9,7 +9,7 @@ Updated: 2026-12-22 | Workspace: c:\Users\hasan_ilivu88\Downloads\Pokemon Game
 
 ## 2. FILE MAP
 - index.html / styles.css: Setup screen, Battle HUD, Action Bar (+[F] Guard), Dummy Lab bar, Controls/Settings/Reactions/Inspector modals.
-- js/state.js: Grid (88x52 tiles = 2816x1664px), global `state` (settings, career, dummyTelemetry, weather, squads), DOM `els`.
+- js/state.js: Grid (40x24 tiles = 1280x768px for Boss Sanctuary), global `state` (settings, career, dummyTelemetry, weather, squads, runestones, braziers), DOM `els`.
 - js/data.js: 24 playable fighters, type chart (16 types), 8 Trainers + Ace synergies, Gauntlet ladder, 12 Elemental Fusions, Weather Alchemy table.
 - js/pmd-*.js + js/sprites.js: 8-dir PMDCollab sheets for 24 fighters, 31 pre-evos, Wobbuffet (#202 dummy), official Mega/Deoxys sheets + pixel-edited Mega/G-Max overrides, Shiny manifests.
 - js/arena.js: 6 biome generators (Verdant Plains, Obsidian Gorge, Glacial Cavern, Sunscorched Dunes, Haunted Manor, Volt Spire), elevation/cliffs, destructible cover, terrain reactions, ambient wild Pokemon & sideline trainers.
@@ -46,6 +46,7 @@ Plan file: `C:\Users\hasan_ilivu88\.gemini\antigravity\brain\c477a1d6-a82b-44df-
 - In `js/renderer.js`, `const p = activePlayer()` / `const e = activeEnemy()` are declared around line 1252; earlier loops (e.g., rocks/pillars) must call `activePlayer()`/`activeEnemy()` directly. Camera zoom variable is `activeZoom` (not `zoom`).
 - Projectiles may use `pr.radius` or `pr.r`; always read `pr.radius || pr.r || 10`.
 - Avoid `ctx.filter = 'drop-shadow(...)'` per frame (causes severe lag); use lightweight radial gradients instead.
+- In `js/arena.js`, `buildArenaTerrain()` early-returns for the compact Boss Sanctuary while legacy biome code remains below `return;` in the same function scope (`const midC`, `const midR`, `const baseTileKind`, etc.). Never redeclare those `const` names above the early return (use `sanctMidC`/`sanctMidR`, etc.).
 
 ## 6. UPDATE 2026-12-21: HIT COMBO + STUN GAUGE BUILT (UNTESTED IN BROWSER)
 Plan file: brain/.../hit_combo_plan.md. Implemented in js/combat.js, engine.js, ai.js, ui.js, renderer.js, state.js, main.js, index.html.
@@ -87,8 +88,9 @@ Plan file: brain/.../hit_combo_plan.md. Implemented in js/combat.js, engine.js, 
   - `COMBO` -> `TELEGRAPH` (`line`, `cone`, `ring`, `dash_lane` ground indicators) -> `VULNERABLE` (Yellow-Flash `⚡ OPEN!`) -> `STAGGERED` (`1.30x` punish, `2.6s` or `22%` max HP anti-infinite cap) -> `RESET` (safe pushback + Armor Up).
   - Phase scaling at `100%` (3 attacks) / `65%` (4 attacks) / `35%` (5 attacks).
 - **Visual De-Clutter**: Disabled overhead clouds and wild ambient Pokémon, cut particle cap `240->80`, capped popups at `5` (`10px`), scaled projectiles `3.1x->2.0x`.
+- **Playtest Tuning Pass (`ae526b0`)**: Fixed Charizard Flamethrower (`isEmpowered = false`), compacted arena to `40x24` (`1280x768px`), slowed Council Boss attack pacing for clearer openings, disabled Boss Mega heal & random arena pickups (stopped Blastoise fast regen), and scaled fighter sprites & hitboxes `1.3x` (`baseScale = 2.66`, max hitbox radius `54`).
 
-## 10. Sea of Stars Arena, WoL Blastoise Water VFX & Tekken 60fps Frame System
+## 10. UPDATE 2026-12-22: SEA OF STARS ARENA, WOL BLASTOISE VFX, TEKKEN 60FPS FRAMES & BUGFIX (`c7add75`, `beea6c6`)
 - **Tekken 60fps Frame Data System (`js/combat.js`, `js/engine.js`, `js/renderer.js`)**:
   - Added explicit `startup -> active -> recovery` phases per move (`Basic 1: 6f / +2f`, `Basic 2: 7f / 0f`, `Basic 3 Finisher: 10f / -10f (38f whiff)`, `Standard: 14f / -8f (36f whiff)`, `Signature: 12f / -12f`).
   - Added startup commitment (no cast/dash during startup, `25%` move speed), recovery slow (`35%` move speed), hit-confirm recovery shave & late-recovery cancel on Basic 1/2, whiff string reset, Dash-Cancel out of recovery, `+25%` **COUNTER!** bonus on startup/whiff/boss-telegraph hits, and a live bottom-left Frame-Data Micro-HUD pill.
@@ -100,3 +102,5 @@ Plan file: brain/.../hit_combo_plan.md. Implemented in js/combat.js, engine.js, 
   - **Signature (`Hydro Cannon`)**: Colossal tidal beam with pulsing elliptical shockwave rings, foam chevrons, and crashing wave-crest tip.
 - **Sea of Stars Grassy Sanctuary & Elemental Variations (`js/arena.js`, `js/state.js`, `js/engine.js`, `js/renderer.js`)**:
   - Multi-tone sunlit emerald pixel turf, weathered mossy limestone 2-tile ruin border, dappled diagonal sunlight bands, and 5 low-profile elementally reactive features: **Shallow Sunlit Reflecting Pools** (Fire -> Steam Burst AoE, Electric -> Shock Zone), **Dewy Clover/Flower Beds** (Fire -> Wildfire, Water -> Soothing Dew, Psychic -> Starlight Dust speed boost), **Ancient Mossy Floor Runestones** (Psychic -> Arcane Conduit buff, Fire/Water -> Elemental Pulse Ring), **Center Sun-Baked Flagstone Plaza** (Fire -> Scorched, Water -> Wet Stone), and **4 Perimeter Ancient Braziers** (flare with Signature element).
+- **Bug Fix (`beea6c6`)**: Fixed parse-time `SyntaxError` from duplicate `const midC` / `const midR` in `js/arena.js` (`sanctMidC` / `sanctMidR`) that prevented the Start Battle button from launching matches.
+- **Current Status**: Pushed to `origin/main` (`beea6c6`); awaiting live playtest feedback on Tekken frame feel, Blastoise WoL VFX, and Sea of Stars arena before next tuning pass or expanding WoL VFX polish to Charizard/Mewtwo/Deoxys.
