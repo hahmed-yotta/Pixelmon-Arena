@@ -17,14 +17,14 @@ function buildArenaTerrain(arenaKey) {
   const randInt = (a, b) => Math.floor(rand(a, b + 1));
 
   // Sea of Stars–Inspired Sunlit Grassy Boss Sanctuary (40x24, clean sightlines + 5 elementally reactive ground features!)
-  const midC = (GRID_COLS - 1) * 0.5; // 19.5
-  const midR = (GRID_ROWS - 1) * 0.5; // 11.5
+  const sanctMidC = (GRID_COLS - 1) * 0.5; // 19.5
+  const sanctMidR = (GRID_ROWS - 1) * 0.5; // 11.5
   for (let r = 0; r < GRID_ROWS; r++) {
     const row = [];
     for (let c = 0; c < GRID_COLS; c++) {
       const seed = ((r * 73 + c * 37 + r * c * 13) & 255);
       const isBorder = (r < 2 || r >= GRID_ROWS - 2 || c < 2 || c >= GRID_COLS - 2);
-      const inPlaza = !isBorder && Math.hypot((c - midC) / 5.0, (r - midR) / 3.6) <= 1.0;
+      const inPlaza = !isBorder && Math.hypot((c - sanctMidC) / 5.0, (r - sanctMidR) / 3.6) <= 1.0;
       const kind = isBorder ? 'ruin_border' : (inPlaza ? 'flagstone' : 'grass');
       row.push({
         kind,
@@ -57,8 +57,8 @@ function buildArenaTerrain(arenaKey) {
   // 2. Four Dewy Clover / Wildflower Patches (flat, low-profile sunlit flower beds)
   paintCleanFeature(10, 17, 2.4, 1.8, 'clover_bed', false);
   paintCleanFeature(29, 6, 2.4, 1.8, 'clover_bed', false);
-  paintCleanFeature(midC, 4.3, 2.8, 1.4, 'clover_bed', false);
-  paintCleanFeature(midC, 18.7, 2.8, 1.4, 'clover_bed', false);
+  paintCleanFeature(sanctMidC, 4.3, 2.8, 1.4, 'clover_bed', false);
+  paintCleanFeature(sanctMidC, 18.7, 2.8, 1.4, 'clover_bed', false);
 
   // 3. Two Ancient Mossy Floor Runestones (flat solstice pads flush with the grass)
   state.runestones = [
