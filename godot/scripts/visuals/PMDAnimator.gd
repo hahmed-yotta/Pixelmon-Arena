@@ -33,6 +33,11 @@ var cast_rune_max: float = 0.35
 var cast_rune_color: Color = Color("#38bdf8")
 var cast_rune_rot: float = 0.0
 
+# KO / Loss faint animation state
+var ko_active: bool = false
+var ko_timer: float = 0.0
+var ko_dir: float = 1.0
+
 var sprite: Sprite2D
 var _cur_meta: Dictionary = {}
 var _cur_tex: Texture2D = null
@@ -58,7 +63,21 @@ func setup(f_id: String, mega: bool = false) -> void:
 	is_heavy = bool(fd.get("is_heavy", false))
 	anim_state = "Idle"
 	anim_time = 0.0
+	ko_active = false
+	ko_timer = 0.0
+	if sprite != null:
+		sprite.rotation = 0.0
+		sprite.modulate = Color(1.02, 1.00, 0.96, 1.0)
 	_refresh_sheet()
+
+func start_ko_anim(knock_dir_x: float = 1.0) -> void:
+	ko_active = true
+	ko_timer = 0.0
+	ko_dir = -1.0 if knock_dir_x < 0.0 else 1.0
+	cast_sync_active = false
+	cast_rune_timer = 0.0
+	set_anim("Hurt", true)
+	trigger_hit_flash()
 
 func set_anim(state_name: String, reset: bool = false) -> void:
 	if anim_state != state_name or reset:
@@ -155,6 +174,8 @@ func get_cast_origin(world_pos: Vector2, ang: float, kind: String = "basic") -> 
 	)
 
 func _process(delta: float) -> void:
+	if ko_active:
+		ko_timer += delta / maxf(0.05, Engine.time_scale)
 	if cancel_flash_timer > 0.0:
 		cancel_flash_timer = maxf(0.0, cancel_flash_timer - delta)
 	if hit_flash_timer > 0.0:
@@ -223,6 +244,32 @@ func _update_sprite_transform() -> void:
 
 	sprite.scale = Vector2(base_sc * stretch_x, base_sc * stretch_y)
 	sprite.position = Vector2(0.0, cy) + cast_offset
+	sprite.rotation = 0.0
+
+	if ko_active:
+		# 3-stage KO Faint Sequence: Impact Tremble -> Collapse & Faint -> Pokéball Recall Beam Fade
+		var shake_x := 0.0
+		var collapse_t := 0.0
+		var recall_t := 0.0
+		if ko_timer < 0.28:
+			shake_x = sin(ko_timer * 75.0) * 6.0 * (1.0 - ko_timer / 0.28)
+		elif ko_timer < 0.85:
+			collapse_t = clampf((ko_timer - 0.28) / 0.57, 0.0, 1.0)
+		else:
+			collapse_t = 1.0
+			recall_t = clampf((ko_timer - 0.85) / 0.30, 0.0, 1.0)
+		var ease_c := 1.0 - pow(1.0 - collapse_t, 2.0)
+		sprite.rotation = ko_dir * 1.18 * ease_c
+		sprite.scale = Vector2(base_sc * (1.0 + 0.14 * ease_c) * (1.0 - 0.55 * recall_t), base_sc * (1.0 - 0.28 * ease_c) * (1.0 + 0.35 * recall_t))
+		sprite.position = Vector2(shake_x + ko_dir * 12.0 * ease_c, cy + 20.0 * ease_c - 18.0 * recall_t)
+		if ko_timer < 0.22 and int(floor(ko_timer * 30.0)) % 2 == 0:
+			sprite.modulate = Color(2.5, 2.5, 2.5, 1.0)
+		elif recall_t > 0.0:
+			var r_col := Color(1.0, 0.45, 0.45, 1.0).lerp(Color(1.0, 1.0, 1.0, 0.0), recall_t)
+			sprite.modulate = r_col
+		else:
+			sprite.modulate = Color(0.82, 0.78, 0.82, 1.0)
+		return
 
 	if hit_flash_timer > 0.0:
 		sprite.modulate = Color(2.4, 2.4, 2.4, 1.0)
@@ -285,6 +332,26 @@ func _draw() -> void:
 	if cancel_flash_timer > 0.0:
 		var t := 1.0 - (cancel_flash_timer / 0.18)
 		draw_arc(Vector2(0, 4), 20.0 + t * 26.0, 0.0, TAU, 24, Color("#fef08a", (1.0 - t) * 0.9), 3.0)
+
+	# KO Faint Sequence VFX: dizzy stars during collapse + crimson-white Pokéball recall beam
+	if ko_active:
+		if ko_timer >= 0.28 and ko_timer < 0.90:
+			var star_a := clampf((0.90 - ko_timer) / 0.20, 0.0, 1.0)
+			for i in range(3):
+				var sa := ko_timer * 6.5 + float(i) * (TAU / 3.0)
+				var sp := Vector2(ko_dir * 10.0 + cos(sa) * 26.0, -34.0 + sin(sa) * 9.0)
+				var pts := PackedVector2Array([
+					sp + Vector2(0.0, -5.0), sp + Vector2(4.0, 0.0),
+					sp + Vector2(0.0, 5.0), sp + Vector2(-4.0, 0.0),
+				])
+				draw_colored_polygon(pts, Color("#fde047", 0.92 * star_a))
+		if ko_timer >= 0.82 and ko_timer <= 1.22:
+			var rt := clampf((ko_timer - 0.82) / 0.40, 0.0, 1.0)
+			var beam_a := sin(rt * PI)
+			var bw := lerpf(38.0, 8.0, rt)
+			draw_rect(Rect2(-bw * 0.5, -240.0, bw, 250.0), Color("#f87171", 0.55 * beam_a))
+			draw_rect(Rect2(-bw * 0.24, -240.0, bw * 0.48, 250.0), Color("#ffffff", 0.85 * beam_a))
+			draw_circle(Vector2(0.0, -18.0), 26.0 * beam_a, Color("#fecaca", 0.72 * beam_a))
 
 func _draw_ellipse(center: Vector2, rx: float, ry: float, color: Color, segments: int = 24) -> void:
 	var pts := PackedVector2Array()

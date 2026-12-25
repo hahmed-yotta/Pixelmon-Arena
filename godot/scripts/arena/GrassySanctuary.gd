@@ -1,7 +1,9 @@
 extends Node2D
 class_name GrassySanctuary
 
-## Grand Sanctum Courtyard — Proper 2.5D Pixel-Art Fighting Stage (1280x768)
+signal terrain_reaction_triggered(pos: Vector2, label: String, col: Color)
+
+## Grand Sanctum Courtyard — Proper 2.5D Pixel-Art Fighting Stage (1600x960)
 ## Uses crisp pixel-art stage backdrop with 1:1 aligned interactive landmarks:
 ## - 2 sunken turquoise reflecting basins (NW & SE) with live water shimmer + Hydro Glide
 ## - 2 glowing arcane floor runestones (Left & Right) with pulsing energy rings
@@ -9,9 +11,9 @@ class_name GrassySanctuary
 ## - Organic ground decals (water pools & ember scorch marks), footprints, and sunlit dust motes.
 
 const STAGE_TEX_PATH := "res://assets/arena/grand_sanctum_stage.jpg"
-const PLAY_MIN := Vector2(118.0, 214.0)
-const PLAY_MAX := Vector2(1162.0, 692.0)
-const MAX_DECALS := 12
+const PLAY_MIN := Vector2(148.0, 268.0)
+const PLAY_MAX := Vector2(1452.0, 865.0)
+const MAX_DECALS := 14
 
 var stage_tex: Texture2D = null
 var reflecting_pools: Array[Dictionary] = []
@@ -20,6 +22,9 @@ var braziers: Array[Dictionary] = []
 var ground_decals: Array[Dictionary] = []
 var footprints: Array[Dictionary] = []
 var _puddle_ripples: Array[Dictionary] = []
+var _steam_clouds: Array[Dictionary] = []
+var _bloom_pods: Array[Dictionary] = []
+var _wildfire_rings: Array[Dictionary] = []
 var _motes: Array[Dictionary] = []
 var _embers: Array[Dictionary] = []
 var time_sec: float = 0.0
@@ -37,28 +42,28 @@ func _ready() -> void:
 	_build_landmarks()
 
 func _build_landmarks() -> void:
-	# 1:1 aligned to Grand Sanctum Courtyard (1280x768)
+	# 1:1 aligned to Grand Sanctum Courtyard (1600x960)
 	reflecting_pools = [
-		{ "pos": Vector2(302.0, 304.0), "rx": 78.0, "ry": 40.0, "electrified": 0.0 },
-		{ "pos": Vector2(972.0, 594.0), "rx": 78.0, "ry": 40.0, "electrified": 0.0 },
+		{ "pos": Vector2(378.0, 380.0), "rx": 98.0, "ry": 50.0, "electrified": 0.0 },
+		{ "pos": Vector2(1215.0, 742.0), "rx": 98.0, "ry": 50.0, "electrified": 0.0 },
 	]
 
 	runestones = [
-		{ "pos": Vector2(272.0, 446.0), "r": 42.0, "charge_type": "", "color": Color("#38bdf8"), "timer": 0.0 },
-		{ "pos": Vector2(1006.0, 446.0), "r": 42.0, "charge_type": "", "color": Color("#38bdf8"), "timer": 0.0 },
+		{ "pos": Vector2(340.0, 558.0), "r": 52.0, "charge_type": "", "color": Color("#38bdf8"), "timer": 0.0 },
+		{ "pos": Vector2(1258.0, 558.0), "r": 52.0, "charge_type": "", "color": Color("#38bdf8"), "timer": 0.0 },
 	]
 
 	braziers = [
-		{ "pos": Vector2(166.0, 174.0), "color": Color("#f97316"), "flare_timer": 0.0 },
-		{ "pos": Vector2(1112.0, 174.0), "color": Color("#f97316"), "flare_timer": 0.0 },
-		{ "pos": Vector2(166.0, 586.0), "color": Color("#f97316"), "flare_timer": 0.0 },
-		{ "pos": Vector2(1112.0, 586.0), "color": Color("#f97316"), "flare_timer": 0.0 },
+		{ "pos": Vector2(208.0, 218.0), "color": Color("#f97316"), "flare_timer": 0.0 },
+		{ "pos": Vector2(1390.0, 218.0), "color": Color("#f97316"), "flare_timer": 0.0 },
+		{ "pos": Vector2(208.0, 732.0), "color": Color("#f97316"), "flare_timer": 0.0 },
+		{ "pos": Vector2(1390.0, 732.0), "color": Color("#f97316"), "flare_timer": 0.0 },
 	]
 
 	_motes.clear()
-	for i in range(18):
+	for i in range(22):
 		_motes.append({
-			"pos": Vector2(randf_range(140.0, 1140.0), randf_range(160.0, 680.0)),
+			"pos": Vector2(randf_range(160.0, 1440.0), randf_range(200.0, 850.0)),
 			"vel": Vector2(randf_range(6.0, 16.0), randf_range(-8.0, 4.0)),
 			"phase": randf() * TAU,
 			"size": randf_range(1.6, 2.8),
@@ -67,6 +72,9 @@ func _build_landmarks() -> void:
 	ground_decals.clear()
 	footprints.clear()
 	_puddle_ripples.clear()
+	_steam_clouds.clear()
+	_bloom_pods.clear()
+	_wildfire_rings.clear()
 	_embers.clear()
 	queue_redraw()
 
@@ -79,8 +87,54 @@ func _process(delta: float) -> void:
 
 	for i in range(ground_decals.size() - 1, -1, -1):
 		ground_decals[i]["life"] -= delta
+		if ground_decals[i].has("electrified") and float(ground_decals[i]["electrified"]) > 0.0:
+			ground_decals[i]["electrified"] = maxf(0.0, float(ground_decals[i]["electrified"]) - delta)
+			_tick_electrified_zone(ground_decals[i], delta)
 		if ground_decals[i]["life"] <= 0.0:
 			ground_decals.remove_at(i)
+
+	for rp in reflecting_pools:
+		if float(rp.get("electrified", 0.0)) > 0.0:
+			rp["electrified"] = maxf(0.0, float(rp["electrified"]) - delta)
+			_tick_electrified_zone(rp, delta)
+
+	for rs in runestones:
+		if float(rs.get("timer", 0.0)) > 0.0:
+			rs["timer"] = maxf(0.0, float(rs["timer"]) - delta)
+			if float(rs["timer"]) <= 0.0:
+				rs["charge_type"] = ""
+				rs["color"] = Color("#38bdf8")
+
+	for i in range(_steam_clouds.size() - 1, -1, -1):
+		_steam_clouds[i]["life"] -= delta
+		if float(_steam_clouds[i]["life"]) <= 0.0:
+			_steam_clouds.remove_at(i)
+
+	for i in range(_bloom_pods.size() - 1, -1, -1):
+		var pod: Dictionary = _bloom_pods[i]
+		pod["timer"] = float(pod["timer"]) - delta
+		if float(pod["timer"]) <= 0.0:
+			var p_pos: Vector2 = pod["pos"]
+			var rival: Fighter = pod.get("rival", null) as Fighter
+			if is_instance_valid(rival) and rival.hp > 0.0 and rival.global_position.distance_to(p_pos) <= 105.0:
+				var dir := (rival.global_position - p_pos).normalized()
+				rival.take_damage(22.0, dir * 115.0, false)
+			_steam_clouds.append({ "pos": p_pos, "r": 74.0, "life": 0.45, "max_life": 0.45, "color": Color("#4ade80") })
+			terrain_reaction_triggered.emit(p_pos, "BLOOM BURST!", Color("#4ade80"))
+			SynthAudio.play_hit(true)
+			_bloom_pods.remove_at(i)
+
+	for i in range(_wildfire_rings.size() - 1, -1, -1):
+		var wf: Dictionary = _wildfire_rings[i]
+		wf["life"] = float(wf["life"]) - delta
+		wf["tick"] = float(wf["tick"]) - delta
+		if float(wf["tick"]) <= 0.0:
+			wf["tick"] = 0.60
+			var rival: Fighter = wf.get("rival", null) as Fighter
+			if is_instance_valid(rival) and rival.hp > 0.0 and rival.global_position.distance_to(Vector2(wf["pos"])) <= 92.0:
+				rival.take_damage(5.0, Vector2.ZERO, false)
+		if float(wf["life"]) <= 0.0:
+			_wildfire_rings.remove_at(i)
 
 	for i in range(footprints.size() - 1, -1, -1):
 		footprints[i]["life"] -= delta
@@ -112,12 +166,12 @@ func _process(delta: float) -> void:
 
 	for m in _motes:
 		m["pos"] += m["vel"] * delta
-		if m["pos"].x > 1160.0:
-			m["pos"].x = 120.0
-		if m["pos"].y < 140.0:
-			m["pos"].y = 680.0
-		elif m["pos"].y > 690.0:
-			m["pos"].y = 160.0
+		if m["pos"].x > 1460.0:
+			m["pos"].x = 140.0
+		if m["pos"].y < 180.0:
+			m["pos"].y = 850.0
+		elif m["pos"].y > 860.0:
+			m["pos"].y = 200.0
 
 	queue_redraw()
 
@@ -138,7 +192,99 @@ func spawn_ground_decal(pos: Vector2, kind: String, radius: float = 48.0, durati
 		"life": duration,
 		"max_life": duration,
 		"seed": randf() * TAU,
+		"electrified": 0.0,
+		"elec_tick": 0.0,
+		"elec_target": null,
 	})
+
+func _tick_electrified_zone(zone: Dictionary, delta: float) -> void:
+	zone["elec_tick"] = float(zone.get("elec_tick", 0.0)) - delta
+	if float(zone["elec_tick"]) > 0.0:
+		return
+	zone["elec_tick"] = 0.55
+	var target: Fighter = zone.get("elec_target", null) as Fighter
+	if not is_instance_valid(target) or target.hp <= 0.0:
+		return
+	var zpos: Vector2 = zone["pos"]
+	var rad: float = float(zone.get("rx", zone.get("r", 54.0))) + 14.0
+	if target.global_position.distance_to(zpos) <= rad:
+		target.take_damage(6.0, Vector2.ZERO, false)
+		SynthAudio.play_hit(false)
+
+func spawn_bloom_pod(pos: Vector2, caster: Fighter, rival: Fighter) -> void:
+	_bloom_pods.append({ "pos": pos, "caster": caster, "rival": rival, "timer": 1.0, "max_timer": 1.0 })
+
+func spawn_wildfire_ring(pos: Vector2, caster: Fighter, rival: Fighter) -> void:
+	_wildfire_rings.append({ "pos": pos, "caster": caster, "rival": rival, "life": 3.0, "max_life": 3.0, "tick": 0.35 })
+
+func resolve_terrain_spell(pos: Vector2, move_type: String, caster: Fighter, rival: Fighter) -> Dictionary:
+	var res := { "conduit": false, "reacted": false }
+	# 1. Floor Runestone -> ARCANE CONDUIT (+20% projectile speed & size)
+	for rs in runestones:
+		if pos.distance_to(Vector2(rs["pos"])) <= float(rs["r"]) + 10.0:
+			rs["charge_type"] = move_type
+			rs["color"] = GameData.get_type_color(move_type)
+			rs["timer"] = 4.0
+			res["conduit"] = true
+			terrain_reaction_triggered.emit(Vector2(rs["pos"]), "ARCANE CONDUIT!", rs["color"])
+			break
+
+	# 2. Fire + Water Puddle / Pool -> STEAM BURST!
+	if move_type == "FIRE":
+		for i in range(ground_decals.size() - 1, -1, -1):
+			var d: Dictionary = ground_decals[i]
+			if d["kind"] == "water_pool" and pos.distance_to(Vector2(d["pos"])) <= float(d["r"]) + 20.0:
+				var dp: Vector2 = d["pos"]
+				ground_decals.remove_at(i)
+				_trigger_steam_burst(dp, rival)
+				res["reacted"] = true
+				return res
+		for rp in reflecting_pools:
+			if pos.distance_to(Vector2(rp["pos"])) <= float(rp["rx"]) + 10.0 and _steam_clouds.size() < 4:
+				_trigger_steam_burst(Vector2(rp["pos"]), rival)
+				res["reacted"] = true
+				return res
+
+	# 3. Water + Scorch Mark -> QUENCH MIST! (+15% speed boost)
+	if move_type == "WATER":
+		for i in range(ground_decals.size() - 1, -1, -1):
+			var d: Dictionary = ground_decals[i]
+			if d["kind"] == "scorch" and pos.distance_to(Vector2(d["pos"])) <= float(d["r"]) + 20.0:
+				var dp: Vector2 = d["pos"]
+				ground_decals.remove_at(i)
+				_steam_clouds.append({ "pos": dp, "r": 70.0, "life": 1.2, "max_life": 1.2, "color": Color("#bae6fd") })
+				if is_instance_valid(caster):
+					caster.mist_boost_timer = 2.5
+				terrain_reaction_triggered.emit(dp, "QUENCH MIST!", Color("#7dd3fc"))
+				res["reacted"] = true
+				return res
+
+	# 4. Electric + Water Puddle / Pool -> ELECTRIFIED POOL!
+	if move_type == "ELECTRIC":
+		for d in ground_decals:
+			if d["kind"] == "water_pool" and pos.distance_to(Vector2(d["pos"])) <= float(d["r"]) + 22.0 and float(d.get("electrified", 0.0)) <= 0.2:
+				d["electrified"] = 3.5
+				d["elec_target"] = rival
+				terrain_reaction_triggered.emit(Vector2(d["pos"]), "ELECTRIFIED POOL!", Color("#fde047"))
+				res["reacted"] = true
+				return res
+		for rp in reflecting_pools:
+			if pos.distance_to(Vector2(rp["pos"])) <= float(rp["rx"]) + 12.0 and float(rp.get("electrified", 0.0)) <= 0.2:
+				rp["electrified"] = 3.5
+				rp["elec_target"] = rival
+				terrain_reaction_triggered.emit(Vector2(rp["pos"]), "ELECTRIFIED POOL!", Color("#fde047"))
+				res["reacted"] = true
+				return res
+
+	return res
+
+func _trigger_steam_burst(pos: Vector2, rival: Fighter) -> void:
+	_steam_clouds.append({ "pos": pos, "r": 84.0, "life": 1.35, "max_life": 1.35, "color": Color("#f1f5f9") })
+	if is_instance_valid(rival) and rival.hp > 0.0 and rival.global_position.distance_to(pos) <= 98.0:
+		var dir := (rival.global_position - pos).normalized()
+		rival.take_damage(14.0, dir * 95.0, false)
+	terrain_reaction_triggered.emit(pos, "STEAM BURST!", Color("#e2e8f0"))
+	SynthAudio.play_cast(true)
 
 func spawn_footprint(pos: Vector2, color: Color = Color(0.08, 0.16, 0.10, 0.30), radius: float = 5.0) -> void:
 	if footprints.size() > 36:
@@ -200,6 +346,11 @@ func _draw() -> void:
 		_draw_ellipse(p + Vector2(16.0 - shim * 0.7, 7.0), rx * 0.20, ry * 0.11, Color("#bae6fd", 0.26))
 		var rip := fmod(time_sec * 0.65 + p.x * 0.002, 1.0)
 		_draw_ellipse_outline(p, rx * (0.35 + rip * 0.50), ry * (0.35 + rip * 0.50), Color("#f0f9ff", 0.34 * (1.0 - rip)), 1.5)
+		if float(rp.get("electrified", 0.0)) > 0.0:
+			_draw_ellipse_outline(p, rx * 0.92, ry * 0.92, Color("#fde047", 0.85), 2.4)
+			var z1 := p + Vector2(sin(time_sec * 24.0) * rx * 0.5, cos(time_sec * 19.0) * ry * 0.4)
+			var z2 := p + Vector2(cos(time_sec * 28.0) * rx * 0.5, sin(time_sec * 22.0) * ry * 0.4)
+			draw_line(z1, z2, Color("#fef08a", 0.95), 2.2)
 
 	# 3. Animated arcane pulse over the 2 painted floor runestones
 	for rs in runestones:
@@ -227,6 +378,8 @@ func _draw() -> void:
 			var bx := p.x + cos(sd * 2.0 + floor(time_sec * 3.0)) * r * 0.42
 			var by := p.y + sin(sd * 3.0 + floor(time_sec * 3.0)) * r * 0.24
 			draw_rect(Rect2(bx, by, 3.0, 3.0), Color("#ffffff", 0.72 * alpha))
+			if float(d.get("electrified", 0.0)) > 0.0:
+				_draw_ellipse_outline(p, r * 0.95, r * 0.65, Color("#fde047", 0.88), 2.2)
 		else:
 			var s_tex := VFXTextures.get_tex("scorch_mark")
 			var glow := 0.85 + 0.15 * sin(time_sec * 6.0 + sd)
@@ -237,6 +390,30 @@ func _draw() -> void:
 		var prog := 1.0 - clampf(rp_item["life"] / rp_item["max_life"], 0.0, 1.0)
 		var ra := (1.0 - prog) * 0.82
 		_draw_ellipse_outline(rp_item["pos"], 10.0 + prog * 28.0, 6.0 + prog * 17.0, Color("#f0f9ff", ra), 2.0)
+
+	# Alchemical Terrain FX: Steam/Mist Clouds, Bloom Dew Seed Pods & Wildfire Rings
+	for sc in _steam_clouds:
+		var sa := clampf(float(sc["life"]) / float(sc["max_life"]), 0.0, 1.0)
+		var sp: Vector2 = sc["pos"]
+		var sr: float = float(sc["r"]) * (1.0 + (1.0 - sa) * 0.32)
+		var scol: Color = sc["color"]
+		draw_circle(sp, sr, Color(scol.r, scol.g, scol.b, 0.36 * sa))
+		draw_circle(sp + Vector2(-sr * 0.35, -sr * 0.15), sr * 0.62, Color(scol.r, scol.g, scol.b, 0.42 * sa))
+		draw_circle(sp + Vector2(sr * 0.32, sr * 0.12), sr * 0.56, Color(scol.r, scol.g, scol.b, 0.42 * sa))
+
+	for pod in _bloom_pods:
+		var pt := 1.0 - clampf(float(pod["timer"]) / float(pod["max_timer"]), 0.0, 1.0)
+		var pp: Vector2 = pod["pos"]
+		var pr := lerpf(12.0, 24.0, pt) + sin(time_sec * 22.0) * 2.5
+		_draw_ellipse_outline(pp, 105.0 * pt, 68.0 * pt, Color("#4ade80", 0.55), 2.0)
+		draw_circle(pp, pr, Color("#22c55e", 0.88))
+		draw_circle(pp, pr * 0.52, Color("#dcfce7", 0.95))
+
+	for wf in _wildfire_rings:
+		var wa := clampf(float(wf["life"]) / float(wf["max_life"]), 0.0, 1.0)
+		var wp: Vector2 = wf["pos"]
+		_draw_ellipse_outline(wp, 92.0, 58.0, Color("#f97316", 0.85 * wa), 3.2)
+		_draw_ellipse_outline(wp, 80.0, 50.0, Color("#fde047", 0.68 * wa), 1.8)
 
 	# 5. Grounded Footprints
 	for fp in footprints:
@@ -261,12 +438,12 @@ func _draw() -> void:
 
 	# 7. Subtle sunlit diagonal rays & drifting golden dust motes
 	for i in range(3):
-		var x0 := 190.0 + i * 340.0 + sin(time_sec * 0.35 + i) * 12.0
+		var x0 := 240.0 + i * 425.0 + sin(time_sec * 0.35 + i) * 14.0
 		var poly := PackedVector2Array([
 			Vector2(x0, 0.0),
-			Vector2(x0 + 105.0, 0.0),
-			Vector2(x0 - 160.0, 768.0),
-			Vector2(x0 - 265.0, 768.0),
+			Vector2(x0 + 130.0, 0.0),
+			Vector2(x0 - 200.0, GameData.WORLD_H),
+			Vector2(x0 - 330.0, GameData.WORLD_H),
 		])
 		draw_colored_polygon(poly, Color("#fef9c3", 0.038))
 
@@ -276,21 +453,21 @@ func _draw() -> void:
 
 	# 8. Pixel-Art Sideline Trainers on West & East Sanctum Balconies
 	if show_sideline_trainers:
-		_draw_sideline_trainer(player_trainer_tex, Vector2(62.0, 446.0), false, player_trainer_hop)
-		_draw_sideline_trainer(boss_trainer_tex, Vector2(1218.0, 446.0), true, boss_trainer_hop)
+		_draw_sideline_trainer(player_trainer_tex, Vector2(96.0, 558.0), false, player_trainer_hop)
+		_draw_sideline_trainer(boss_trainer_tex, Vector2(1504.0, 558.0), true, boss_trainer_hop)
 
 func _draw_sideline_trainer(tex: Texture2D, foot_pos: Vector2, flip_h: bool, hop_timer: float) -> void:
 	if tex == null:
 		return
 	var idle_bob := sin(time_sec * 3.2 + (2.4 if flip_h else 0.0)) * 1.8
 	var hop_lift := sin((hop_timer / 0.36) * PI) * 14.0 if hop_timer > 0.0 else 0.0
-	_draw_ellipse(foot_pos + Vector2(2.0, 3.0), 24.0, 8.5, Color(0.04, 0.06, 0.05, 0.52), 18)
-	var draw_size := Vector2(88.0, 88.0)
-	var top_left := Vector2(foot_pos.x - draw_size.x * 0.5, foot_pos.y - draw_size.y + 6.0 - hop_lift + idle_bob)
-	var rect := Rect2(top_left, draw_size)
-	if flip_h:
-		rect = Rect2(top_left.x + draw_size.x, top_left.y, -draw_size.x, draw_size.y)
-	draw_texture_rect(tex, rect, false, Color(1.02, 1.00, 0.96, 1.0))
+	_draw_ellipse(foot_pos + Vector2(2.0, 3.0), 26.0, 9.0, Color(0.04, 0.06, 0.05, 0.52), 18)
+	var draw_size := Vector2(96.0, 96.0)
+	var top_y := foot_pos.y - draw_size.y + 6.0 - hop_lift + idle_bob
+	# Use draw_set_transform for horizontal flip (negative-width Rect2 culls in Godot 4 GL Compatibility)
+	draw_set_transform(Vector2(foot_pos.x, top_y), 0.0, Vector2(-1.0 if flip_h else 1.0, 1.0))
+	draw_texture_rect(tex, Rect2(-draw_size.x * 0.5, 0.0, draw_size.x, draw_size.y), false, Color(1.02, 1.00, 0.96, 1.0))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_ellipse(center: Vector2, rx: float, ry: float, color: Color, segments: int = 24) -> void:
 	var pts := PackedVector2Array()

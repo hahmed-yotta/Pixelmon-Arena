@@ -3,10 +3,10 @@ extends Node
 ## Autoload singleton: loads fighters, type chart, frame data, and PMD sprite manifests.
 
 const TILE_SIZE: int = 32
-const GRID_COLS: int = 40
-const GRID_ROWS: int = 24
-const WORLD_W: float = 1280.0
-const WORLD_H: float = 768.0
+const GRID_COLS: int = 50
+const GRID_ROWS: int = 30
+const WORLD_W: float = 1600.0
+const WORLD_H: float = 960.0
 const FRAME_SEC: float = 1.0 / 60.0
 
 var active_roster_ids: Array[String] = []
@@ -118,6 +118,8 @@ func get_auto_rival_trainer(boss_id: String) -> String:
 		"blastoise": return "blue"
 		"mewtwo": return "giovanni"
 		"deoxys": return "zinnia"
+		"pikachu": return "ash"
+		"sceptile": return "gold"
 		_: return "blue"
 
 func get_trainer_texture(trainer_id: String) -> Texture2D:

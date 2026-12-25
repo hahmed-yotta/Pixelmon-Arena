@@ -34,6 +34,8 @@ var _hit_ids: Dictionary = {}
 var _tex: Texture2D = null
 var _trail: Array[Vector2] = []
 var _trail_color: Color = Color("#38bdf8")
+var _conduit_boosted: bool = false
+var _terrain_reacted: bool = false
 
 func setup(p_owner: Fighter, p_target: Fighter, p_arena: GrassySanctuary, origin: Vector2, p_angle: float, cfg: Dictionary) -> void:
 	owner_fighter = p_owner
@@ -79,6 +81,12 @@ func _resolve_texture() -> void:
 		"wol_cosmic_orb":
 			_tex = VFXTextures.get_tex("cosmic_orb")
 			_trail_color = Color("#fb7185")
+		"wol_thunder_arc":
+			_tex = VFXTextures.get_tex("thunder_arc")
+			_trail_color = Color("#fde047")
+		"wol_leaf_blade":
+			_tex = VFXTextures.get_tex("leaf_blade")
+			_trail_color = Color("#4ade80")
 		_:
 			_tex = VFXTextures.get_tex("cosmic_star")
 			_trail_color = Color("#fda4af")
@@ -120,6 +128,17 @@ func _physics_process(delta: float) -> void:
 	var step := Vector2(cos(angle), sin(angle)) * speed * delta
 	global_position += step
 	traveled += step.length()
+
+	# Element x Terrain Chemistry (Runestone Arcane Conduit, Steam Burst, Quench Mist, Electrified Pool)
+	if arena != null and (not _conduit_boosted or not _terrain_reacted):
+		var tres := arena.resolve_terrain_spell(global_position, move_type, owner_fighter, target_fighter)
+		if bool(tres.get("conduit", false)) and not _conduit_boosted:
+			_conduit_boosted = true
+			speed *= 1.20
+			radius *= 1.20
+			damage *= 1.15
+		if bool(tres.get("reacted", false)):
+			_terrain_reacted = true
 
 	# Grand Sanctum Courtyard wall bounds
 	if global_position.x < GrassySanctuary.PLAY_MIN.x or global_position.x > GrassySanctuary.PLAY_MAX.x \

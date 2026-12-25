@@ -14,6 +14,7 @@ signal perfect_dodge_triggered(fighter: Fighter)
 signal spell_break_triggered(boss: Fighter, breaker: Fighter)
 signal hydro_spin_triggered(fighter: Fighter)
 signal rapid_spin_impact(attacker: Fighter, defender: Fighter, pos: Vector2)
+signal wall_splat_triggered(fighter: Fighter, pos: Vector2)
 
 @export var fighter_id: String = "blastoise"
 @export var is_player: bool = true
@@ -65,14 +66,23 @@ var hydro_pump_window: float = 0.0
 var hydro_spin_cd: float = 0.0
 var _rapid_spin_hit_done: bool = false
 
-# Elemental Primer & Boss Flags
+# Elemental Primer, Alchemical Statuses & Boss Flags
 var primed_element: String = ""
 var primed_timer: float = 0.0
+var mist_boost_timer: float = 0.0
+var frost_slow_timer: float = 0.0
+var electro_charge_ticks: int = 0
+var electro_charge_timer: float = 0.0
 var is_boss_telegraphing: bool = false
 var is_boss_staggered: bool = false
 var is_spell_break_channeling: bool = false
+var spell_break_locks: int = 2
+var spell_break_max_locks: int = 2
 var reflect_barrier_timer: float = 0.0
 var consecutive_basic_hits: int = 0
+var wall_splat_cd: float = 0.0
+var trainer_id: String = ""
+var has_ace_synergy: bool = false
 
 # In-world Mouth/Cannon Charge Gather & Tekken 3-frame Release Glint
 var charge_gather_timer: float = 0.0
@@ -130,18 +140,35 @@ func load_fighter(f_id: String, mega: bool = false) -> void:
 	dash_cd = 0.0
 	primed_element = ""
 	primed_timer = 0.0
+	mist_boost_timer = 0.0
+	frost_slow_timer = 0.0
+	electro_charge_ticks = 0
+	electro_charge_timer = 0.0
 	counter_cast_timer = 0.0
 	reflect_barrier_timer = 0.0
 	is_boss_telegraphing = false
 	is_boss_staggered = false
 	is_spell_break_channeling = false
+	spell_break_locks = 2
+	spell_break_max_locks = 2
 	consecutive_basic_hits = 0
+	wall_splat_cd = 0.0
 	_mouse_aim_timer = 0.0
 	portrait_mood = "normal"
 	portrait_mood_timer = 0.0
 	_afterimages.clear()
 	animator.setup(f_id, is_mega)
 	_sync_hurtbox()
+
+func set_trainer(tid: String) -> void:
+	trainer_id = tid
+	var tr := GameData.get_trainer(tid)
+	var aces: Array = tr.get("aces", [])
+	has_ace_synergy = aces.has(fighter_id)
+	if tid == "gold":
+		base_speed *= 1.10
+	elif tid == "silver":
+		dash_max_cd *= 0.85
 
 func get_portrait_mood() -> String:
 	if hp <= 0.0 or is_boss_staggered:
@@ -197,7 +224,8 @@ func _sync_hurtbox() -> void:
 func add_ult_charge(amount: float) -> void:
 	if amount <= 0.0:
 		return
-	ult_charge = minf(100.0, ult_charge + amount)
+	var mult := 1.15 if (trainer_id == "ash" or trainer_id == "zinnia") else 1.0
+	ult_charge = minf(100.0, ult_charge + amount * mult)
 	ult_grace_timer = 1.45
 	if is_player and ult_charge >= 100.0 and not is_mega:
 		# Auto-Mega at 100% gauge!
@@ -260,6 +288,8 @@ func take_damage(amount: float, kb: Vector2, is_counter: bool) -> void:
 		camera.add_attack_shake(kb, 6.0 if is_counter else 3.2, 0.14)
 	damaged.emit(self, amount, is_counter)
 	if hp <= 0.0:
+		animator.start_ko_anim(kb.x if absf(kb.x) > 1.0 else (-1.0 if is_player else 1.0))
+		knockback_vel = (kb.normalized() if kb.length_squared() > 1.0 else Vector2(-1.0 if is_player else 1.0, 0.0)) * 110.0
 		SynthAudio.play_ko()
 		ko_triggered.emit(self)
 
@@ -300,6 +330,11 @@ func get_aim_angle() -> float:
 
 func _physics_process(delta: float) -> void:
 	if hp <= 0.0:
+		if knockback_vel.length_squared() > 2.0:
+			velocity = knockback_vel
+			knockback_vel = knockback_vel.move_toward(Vector2.ZERO, 420.0 * delta)
+			move_and_slide()
+			_clamp_to_arena_bounds()
 		queue_redraw()
 		return
 
@@ -317,11 +352,20 @@ func _physics_process(delta: float) -> void:
 	release_glint_timer = maxf(0.0, release_glint_timer - delta)
 	_mouse_aim_timer = maxf(0.0, _mouse_aim_timer - delta)
 	portrait_mood_timer = maxf(0.0, portrait_mood_timer - delta)
+	wall_splat_cd = maxf(0.0, wall_splat_cd - delta)
 
 	if primed_timer > 0.0:
 		primed_timer = maxf(0.0, primed_timer - delta)
 		if primed_timer <= 0.0:
 			primed_element = ""
+	mist_boost_timer = maxf(0.0, mist_boost_timer - delta)
+	frost_slow_timer = maxf(0.0, frost_slow_timer - delta)
+	if electro_charge_ticks > 0:
+		electro_charge_timer -= delta
+		if electro_charge_timer <= 0.0:
+			electro_charge_ticks -= 1
+			electro_charge_timer = 0.48
+			take_damage(7.0, Vector2.ZERO, false)
 
 	# Signature Ult Charge grace & decay
 	if ult_charge > 0.0 and ult_charge < 100.0:
@@ -495,8 +539,27 @@ func _trigger_hydro_spin() -> void:
 
 func _clamp_to_arena_bounds() -> void:
 	var pad := 18.0
-	global_position.x = clampf(global_position.x, GrassySanctuary.PLAY_MIN.x + pad, GrassySanctuary.PLAY_MAX.x - pad)
-	global_position.y = clampf(global_position.y, GrassySanctuary.PLAY_MIN.y + pad, GrassySanctuary.PLAY_MAX.y - pad)
+	var min_x := GrassySanctuary.PLAY_MIN.x + pad
+	var max_x := GrassySanctuary.PLAY_MAX.x - pad
+	var min_y := GrassySanctuary.PLAY_MIN.y + pad
+	var max_y := GrassySanctuary.PLAY_MAX.y - pad
+	var hit_wall := global_position.x < min_x or global_position.x > max_x or global_position.y < min_y or global_position.y > max_y
+	global_position.x = clampf(global_position.x, min_x, max_x)
+	global_position.y = clampf(global_position.y, min_y, max_y)
+	# Tekken WALL SPLAT! corner pressure when slammed into courtyard wall under heavy knockback
+	if hit_wall and hp > 0.0 and knockback_vel.length() >= 92.0 and wall_splat_cd <= 0.0:
+		wall_splat_cd = 3.0
+		var center_dir := (Vector2(GameData.WORLD_W * 0.5, GameData.WORLD_H * 0.5) - global_position).normalized()
+		knockback_vel = center_dir * 65.0
+		fsm.apply_hitstun(0.35)
+		hp = maxf(1.0, hp - 14.0)
+		animator.trigger_hit_flash()
+		portrait_mood = "pain"
+		portrait_mood_timer = 0.65
+		if camera != null:
+			camera.add_attack_shake(center_dir, 7.2, 0.18)
+		SynthAudio.play_step(true)
+		wall_splat_triggered.emit(self, global_position)
 
 func _handle_player_movement(delta: float) -> void:
 	if fsm.phase == FrameStateMachine.Phase.DASH:
@@ -529,6 +592,10 @@ func _handle_player_movement(delta: float) -> void:
 		spd_mult *= (1.10 if is_heavy else 1.20)
 	if on_water:
 		spd_mult *= 1.32 # Blastoise Hydro Glide!
+	if mist_boost_timer > 0.0:
+		spd_mult *= 1.15 # Quench Mist speed boost!
+	if frost_slow_timer > 0.0:
+		spd_mult *= 0.65 # Frostbite slow!
 
 	var target_vel := Vector2(inp.x, inp.y * 0.82) * base_speed * spd_mult
 	var accel := 14.0 if on_water else ((4.8 if moving else 7.2) if is_heavy else 22.0)
@@ -570,7 +637,7 @@ func _on_cast_fired(move_key: String, payload: Dictionary) -> void:
 		cd_basic = float(fd.get("move1", {}).get("cd", 0.34))
 		SynthAudio.play_cast(false)
 	elif move_key == "standard":
-		cd_standard = float(fd.get("move2", {}).get("cd", 5.0))
+		cd_standard = float(fd.get("move2", {}).get("cd", 5.0)) * (0.88 if trainer_id == "blue" else 1.0)
 		if fighter_id == "blastoise":
 			hydro_pump_window = 1.65 # Enables HYDRO SPIN! if followed by Rapid Spin
 		animator.set_anim("Attack", true)
@@ -600,7 +667,8 @@ func _on_cast_fired(move_key: String, payload: Dictionary) -> void:
 	if camera != null:
 		var shake := 5.5 if move_key == "signature" else (3.5 if move_key == "standard" else 1.8)
 		camera.add_attack_shake(dir, shake, 0.12)
-	move_fired.emit(self, move_key, origin, ang)
+	var emit_key := "signature_ult" if (move_key == "signature" and bool(payload.get("charged", false))) else move_key
+	move_fired.emit(self, emit_key, origin, ang)
 
 func _draw() -> void:
 	# Pixel-art Ghost Afterimage Trails (dash & Shadow Step Perfect Dodge)
@@ -620,6 +688,13 @@ func _draw() -> void:
 	# Hydro Glide cyan wake
 	if on_water and velocity.length() > 25.0:
 		draw_arc(Vector2(0, 5), 26.0, 0.0, TAU, 24, Color("#38bdf8", 0.65), 2.5)
+
+	# Active Elemental Primer ring indicator
+	if not primed_element.is_empty() and primed_timer > 0.0:
+		var pcol := GameData.get_type_color(primed_element)
+		var pa := clampf(primed_timer / 0.8, 0.0, 1.0)
+		var hb_p := animator.get_hitbox_info()
+		draw_arc(Vector2(hb_p["offset"]), float(hb_p["r"]) + 5.0, 0.0, TAU * clampf(primed_timer / 4.0, 0.05, 1.0), 20, Color(pcol.r, pcol.g, pcol.b, 0.78 * pa), 2.4)
 
 	# Counter-Cast gold aura + orbiting golden sparks + micro-indicator after Shadow Step Perfect Dodge
 	if counter_cast_timer > 0.0:
@@ -651,6 +726,26 @@ func _draw() -> void:
 	if is_boss_staggered:
 		var hb := animator.get_hitbox_info()
 		draw_arc(Vector2(hb["offset"]), float(hb["r"]) + 12.0, 0.0, TAU, 24, Color("#facc15", 0.9), 3.0)
+
+	# Sea of Stars Multi-Pip Spell-Break Locks above Boss during channel
+	if is_spell_break_channeling:
+		var hb_sb := animator.get_hitbox_info()
+		var base_y := float(hb_sb["foot_y"]) - float(hb_sb["vis_h"]) - 22.0
+		var spacing := 20.0
+		var start_x := -0.5 * float(spell_break_max_locks - 1) * spacing
+		for i in range(spell_break_max_locks):
+			var lp := Vector2(start_x + float(i) * spacing, base_y)
+			var intact := i < spell_break_locks
+			var pts := PackedVector2Array([
+				lp + Vector2(0.0, -7.5), lp + Vector2(7.0, 0.0),
+				lp + Vector2(0.0, 7.5), lp + Vector2(-7.0, 0.0),
+			])
+			if intact:
+				draw_colored_polygon(pts, Color("#facc15", 0.96))
+				draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), Color("#ffffff", 0.92), 1.6)
+			else:
+				draw_colored_polygon(pts, Color(0.15, 0.18, 0.25, 0.55))
+				draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), Color("#94a3b8", 0.65), 1.4)
 
 	# In-world Mouth/Cannon Charge Gather & Tekken 3-Frame Release Glint
 	if charge_gather_timer > 0.0:

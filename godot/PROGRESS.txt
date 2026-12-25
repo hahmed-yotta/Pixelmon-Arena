@@ -60,12 +60,14 @@ Strictly ports the curated **Boss Battle** build of *Poké-Arena: Pixel Clash*:
 ---
 
 ## 3. STAGE & 2.5D PERSPECTIVE TUNING CONSTANTS
-- **Playable Bounds (`GrassySanctuary.gd`):** `PLAY_MIN = Vector2(118, 214)`, `PLAY_MAX = Vector2(1162, 692)`
-- **Fighter Spawns (`Main.gd`):** Player `(380, 446)`, Boss `(900, 446)`
-- **Stage Landmarks (aligned 1:1 to `grand_sanctum_stage.jpg`):**
-  - Reflecting Pools: `(302, 304)` and `(972, 594)`
-  - Floor Runestones: `(272, 446)` and `(1006, 446)`
-  - Corner Braziers: `(166, 174)`, `(1112, 174)`, `(166, 586)`, `(1112, 586)`
+- **World Size:** `1600x960` (`50x30` tiles) with dynamic `BattleCamera` midpoint tracking & distance zoom (`0.84x`–`1.0x`) inside `1280x768` viewport.
+- **Playable Bounds (`GrassySanctuary.gd`):** `PLAY_MIN = Vector2(148, 268)`, `PLAY_MAX = Vector2(1452, 865)`
+- **Fighter Spawns (`Main.gd`):** Player `(475, 558)`, Boss `(1125, 558)`
+- **Stage Landmarks (aligned 1:1 to scaled `grand_sanctum_stage.jpg`):**
+  - Reflecting Pools: `(378, 380)` and `(1215, 742)` (`rx: 98, ry: 50`)
+  - Floor Runestones: `(340, 558)` and `(1258, 558)` (`r: 52`)
+  - Corner Braziers: `(208, 218)`, `(1390, 218)`, `(208, 732)`, `(1390, 732)`
+  - Sideline Trainers: West `(96, 558)` & East `(1504, 558)` (flipped via `draw_set_transform`)
 - **2.5D Isometric Sprite Alignment (`Fighter.gd` / `PMDAnimator.gd`):**
   - `depth_scale`: interpolates `0.90x` at north wall (`y = 214`) -> `1.08x` at south wall (`y = 692`).
   - Dynamic Y-sorting via `z_index` based on ground foot Y.
@@ -109,6 +111,14 @@ Strictly ports the curated **Boss Battle** build of *Poké-Arena: Pixel Clash*:
   - **Cast Animation Polish (`PMDAnimator.gd`, `Fighter.gd`, `GameData.gd`, `Main.gd`):** Added frame-synced cast playback mapping `STARTUP`/`ACTIVE`/`RECOVERY` directly to PMD `Charge`/`Attack` frame indices, spring-damped anticipation crouch & release snap/beam recoil impulses (`cast_squash`, `cast_offset`), rotating Wizard of Legend elemental ground cast runes (`start_cast_rune`) during Standard/Signature/Boss charges, and reactive HUD Pokémon portraits (`portrait_Angry` on casts/counter/telegraph, `portrait_Pain` on damage/stagger).
   - **Shadow Step Perfect Dodge Juice (`Fighter.gd`, `BattleCamera.gd`, `Main.gd`, `SynthAudio.gd`):** Added `0.14s` real-time `0.25x` micro time-dilation + snappy `+0.055` zoom pulse + cyan/gold edge-vignette flash, exact pixel-art PMD sprite ghost afterimages (4 cyan/violet ghosts on Perfect Dodge + elemental dash trails), orbiting golden diamond sparks + `"COUNTER +25%"` tag during `counter_cast_timer`, and layered crystalline chime + bass-drop whoosh SFX.
   - Verified with Godot 4.8 headless `--quit-after 60` (Exit 0, 0 warnings, 0 errors).
+- **[2026-12-25] Phases 8A-Plus & 8B–8F — Enemy Trainer Fix, KO Animations, Pokéball Materialize, On-Pokémon Callouts, 1600x960 Arena, Alchemy, Cinematic Ultimates, 6-Caster Roster & Bonus Add-Ons:**
+  - **Phase 8A-Plus + Pokéball Reveal:** Fixed invisible enemy sideline trainer (`draw_set_transform` horizontal flip in `GrassySanctuary.gd`), added 3-stage KO Faint + Pokéball recall beam animation (`PMDAnimator.gd`, `Fighter.gd`) with `0.25x` KO slow-mo and `1.25s` delayed Result screen, replaced edge HUD callouts with on-Pokémon floating speech bubbles on a high-z world overlay (`Main.gd`), and hid Pokémon until `PokeballIntro.pokemon_materialized` pops them out with a flash + scale bounce (`PokeballIntro.gd`, `Main.gd`).
+  - **Phase 8B (1600x960 Arena + Dynamic Camera):** Scaled `WORLD_W/H` to `1600x960`, updated wall colliders, landmarks, and spawns, and added distance-based dynamic zoom (`0.84x`–`1.0x`) + midpoint tracking in `BattleCamera.gd`.
+  - **Phase 8C (Alchemical Reactions & Terrain Chemistry):** Wired `STEAM BURST!`, `QUENCH MIST!`, `ELECTRIFIED POOL!`, and `ARCANE CONDUIT!` in `GrassySanctuary.gd` + `Projectile.gd`, plus `OVERLOAD`, `ELECTRO-CHARGE`, `BLOOM` (Dew Seed pod), `WILDFIRE` (burning ring), and `FROSTBITE`/`SHATTER` in `CombatResolver.gd` + active Primer ring in `Fighter.gd`.
+  - **Phase 8D (Cinematic 100%-Meter Ultimates):** Added `0.42s` `0.08x` super-freeze diagonal Cut-In overlay (`portrait_Angry` + Trainer sprite + speed lines + fanfare) and bespoke Mega finishers (`BLUE FLARE OVERDRIVE`, `TIDAL CATACLYSM`, `PSYCHIC SINGULARITY`, `COSMIC METEOR FALL`, `VOLT OVERLOAD`, `FRENZY PLANT`).
+  - **Phase 8E (Roster Expansion 4 → 6):** Imported `0025` (**Pikachu**, Electric) and `0254` (**Sceptile**, Grass) PMD sheets & portraits into `godot/assets/pmd/`, wired `fighters.json`, `pmd_manifest.json`, `trainers.json`, `VFXTextures.gd`, `Projectile.gd`, `Beam.gd`, `Main.gd`, and `SetupScreen.gd`.
+  - **Phase 8F (Bonus Add-Ons):** Wired live Trainer buffs & `+8%` Ace Synergy into `Fighter.gd`/`CombatResolver.gd`, added Tekken `WALL SPLAT! +14` corner bounces, and added Sea of Stars multi-pip Spell-Break locks (`2` locks / `3` on Champion) above the Boss.
+  - Verified with Godot 4.8 headless `--import --quit` + `--quit-after 60` (Exit 0, 0 warnings, 0 errors).
 
 ---
 
@@ -119,11 +129,5 @@ Strictly ports the curated **Boss Battle** build of *Poké-Arena: Pixel Clash*:
 
 ---
 
-## 6. CURRENT STATUS & ROADMAP (PLANNED — PENDING APPROVAL)
-- **Current Status:** Phases 1–7 + **Phase 8A** complete and verified (Godot 4.8 headless `--quit-after 60`: Exit 0, 0 warnings, 0 errors). Ready for live `F5` playtest.
-- **Remaining Phase 8+ Pillars (Pending Approval):**
-  1. **Phase 8B — Bigger Arena (`1600x960` + Dynamic Camera):** Expand *Grand Sanctum Courtyard* by `+25%` (`+56%` playable floor area) with smooth `BattleCamera` midpoint tracking & dynamic zoom-out (`0.86x–1.0x`).
-  2. **Phase 8C — Alchemical Elemental Reactions:** Wire Fighter-on-Fighter reactions (`Vaporize`, `Mind Melt`, `Electro-Charge`, `Overload`, `Bloom`, `Wildfire`, `Frostbite`) + Arena Terrain Chemistry (`Fire + Pool -> Steam Burst`, `Electric + Pool -> Electrified Water`, `Runestone -> Arcane Conduit`).
-  3. **Phase 8D — Cinematic 100%-Meter Ultimates:** Super-freeze cut-in banner (Pokémon `portrait_Angry` + Trainer sprite), dimmed arena + brazier flare, and bespoke Mega Ultimate finishers per caster.
-  4. **Phase 8E — Roster Expansion (4 → 6 Casters):** Add **Pikachu (`0025`, Electric)** and **Sceptile (`0254`, Grass)** (or **Weavile `0461`, Ice**) — all full 8-dir PMDCollab sheets + portraits are already present on disk in `../assets/pmd/`.
-  5. **Bonus Add-Ons:** Wire Trainer Buffs & Ace Synergies into live combat stats, Tekken `WALL SPLAT!` corner bounces, and Sea of Stars multi-pip Spell-Break locks.
+## 6. CURRENT STATUS
+- **Current Status:** Phases 1–7 and **all of Phase 8 (8A, 8A-Plus, 8B, 8C, 8D, 8E, 8F)** are complete and verified (Godot 4.8 headless `--import --quit` + `--quit-after 60`: Exit 0, 0 warnings, 0 errors). Ready for live `F5` playtest!

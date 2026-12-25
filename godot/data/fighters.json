@@ -1,5 +1,5 @@
 {
-  "active_roster_ids": ["charizard", "blastoise", "mewtwo", "deoxys"],
+  "active_roster_ids": ["charizard", "blastoise", "mewtwo", "deoxys", "pikachu", "sceptile"],
   "frame_data": {
     "basic1":    { "startup": 6,  "active": 4, "rec_hit": 14, "rec_whiff": 20, "adv":  2,  "label": "BASIC 1" },
     "basic2":    { "startup": 7,  "active": 4, "rec_hit": 16, "rec_whiff": 24, "adv":  0,  "label": "BASIC 2" },
@@ -104,6 +104,54 @@
       "move2": { "name": "Psycho Boost Orb", "kind": "projectile", "vfx": "wol_cosmic_orb", "homing": true, "damage": 28, "cd": 5.0, "speed": 520, "radius": 15, "color": "#f43f5e", "type": "PSYCHIC" },
       "ult":   { "name": "Cosmic Supernova", "kind": "gravity_vortex", "vfx": "psystrike", "damage": 50, "cd": 9.0, "radius": 210, "color": "#fb7185", "type": "PSYCHIC" },
       "mega":  { "name": "Deoxys-Attack", "type": "PSYCHIC", "aura": "#f43f5e", "bonus": "Max Cosmic Forme Power" }
+    },
+    "pikachu": {
+      "id": "pikachu",
+      "name": "Pikachu",
+      "dex": 25,
+      "type": "ELECTRIC",
+      "role": "Volt Prodigy (Speed Caster)",
+      "style": "rushdown",
+      "is_flying": false,
+      "is_heavy": false,
+      "lore_scale": 0.96,
+      "passive_name": "Static Surge (Electrify Pools)",
+      "dash_name": "Volt Step",
+      "dash_charges": 1,
+      "dash_cd": 1.25,
+      "dash_iframes": 0.26,
+      "hp": 106,
+      "speed": 276,
+      "color": "#facc15",
+      "cast_origin": { "basic_h": 0.50, "beam_h": 0.54, "fwd": 20 },
+      "move1": { "name": "Thunder Shock", "kind": "ranged_basic", "vfx": "wol_thunder_arc", "damage": 12, "cd": 0.28, "speed": 660, "radius": 10, "range": 480, "color": "#fde047", "type": "ELECTRIC" },
+      "move2": { "name": "Thunderbolt", "kind": "beam", "vfx": "thunderbolt", "damage": 26, "cd": 4.6, "speed": 960, "radius": 14, "color": "#facc15", "type": "ELECTRIC" },
+      "ult":   { "name": "Volt Overload", "kind": "mega_beam", "vfx": "volt_overload", "damage": 46, "cd": 8.4, "radius": 210, "color": "#eab308", "type": "ELECTRIC" },
+      "mega":  { "name": "Partner Cap Surge", "type": "ELECTRIC", "aura": "#fde047", "bonus": "Overcharged Volt Tempo" }
+    },
+    "sceptile": {
+      "id": "sceptile",
+      "name": "Sceptile",
+      "dex": 254,
+      "type": "GRASS",
+      "role": "Verdant Blade (Alchemist)",
+      "style": "duelist",
+      "is_flying": false,
+      "is_heavy": false,
+      "lore_scale": 1.14,
+      "passive_name": "Overgrow (Bloom & Siphon)",
+      "dash_name": "Leaf Step",
+      "dash_charges": 1,
+      "dash_cd": 1.35,
+      "dash_iframes": 0.25,
+      "hp": 122,
+      "speed": 262,
+      "color": "#22c55e",
+      "cast_origin": { "basic_h": 0.52, "beam_h": 0.54, "fwd": 24 },
+      "move1": { "name": "Leaf Blade", "kind": "ranged_basic", "vfx": "wol_leaf_blade", "damage": 13, "cd": 0.32, "speed": 610, "radius": 11, "range": 460, "color": "#4ade80", "type": "GRASS" },
+      "move2": { "name": "Giga Drain", "kind": "projectile", "vfx": "wol_leaf_blade", "damage": 24, "cd": 4.9, "speed": 580, "radius": 15, "color": "#22c55e", "type": "GRASS" },
+      "ult":   { "name": "Frenzy Plant", "kind": "mega_beam", "vfx": "frenzy_plant", "damage": 46, "cd": 8.6, "radius": 205, "color": "#16a34a", "type": "GRASS" },
+      "mega":  { "name": "Mega Sceptile", "type": "DRAGON", "aura": "#4ade80", "bonus": "Lightning Rod + Razor Bloom" }
     }
   }
 }

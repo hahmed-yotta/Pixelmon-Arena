@@ -8,6 +8,7 @@ var shake_duration: float = 0.01
 var shake_intensity: float = 0.0
 var shake_dir: Vector2 = Vector2.ZERO
 var zoom_pulse: float = 0.0
+var base_zoom: float = 0.92
 var shake_enabled: bool = true
 
 var target_a: Node2D = null
@@ -19,7 +20,7 @@ func _ready() -> void:
 	limit_top = 0
 	limit_right = int(GameData.WORLD_W)
 	limit_bottom = int(GameData.WORLD_H)
-	zoom = Vector2.ONE
+	zoom = Vector2(base_zoom, base_zoom)
 
 func add_attack_shake(dir: Vector2, intensity: float = 4.0, duration: float = 0.14) -> void:
 	if not shake_enabled:
@@ -35,18 +36,24 @@ func add_zoom_pulse(amount: float = 0.035) -> void:
 
 func _process(delta: float) -> void:
 	var real_dt := delta / maxf(0.05, Engine.time_scale)
-	# Smooth look-ahead framing between player & rival (clamped inside 1280x768)
+	# Smooth midpoint tracking & distance-based dynamic zoom across 1600x960 courtyard
 	var focus := Vector2(GameData.WORLD_W * 0.5, GameData.WORLD_H * 0.5)
+	var desired_zoom := 0.92
 	if is_instance_valid(target_a) and is_instance_valid(target_b):
-		focus = target_a.global_position.lerp(target_b.global_position, 0.42)
+		focus = target_a.global_position.lerp(target_b.global_position, 0.46)
+		var sep := target_a.global_position.distance_to(target_b.global_position)
+		var t_sep := clampf((sep - 420.0) / 560.0, 0.0, 1.0)
+		desired_zoom = lerpf(1.0, 0.84, t_sep)
 	elif is_instance_valid(target_a):
 		focus = target_a.global_position
+		desired_zoom = 0.96
 	position = position.lerp(focus, clampf(real_dt * 6.5, 0.0, 1.0))
+	base_zoom = lerpf(base_zoom, desired_zoom, clampf(real_dt * 4.5, 0.0, 1.0))
 
-	# Zoom pulse decay (real-time so Shadow Step slow-mo zoom feels crisp)
+	# Zoom pulse decay (real-time so Shadow Step / KO slow-mo zoom feels crisp)
 	if zoom_pulse > 0.0:
 		zoom_pulse = maxf(0.0, zoom_pulse - real_dt * 0.22)
-	var z := 1.0 + zoom_pulse
+	var z := clampf(base_zoom + zoom_pulse, 0.80, 1.18)
 	zoom = Vector2(z, z)
 
 	# Directional attack screenshake

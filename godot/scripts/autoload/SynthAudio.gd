@@ -90,6 +90,10 @@ func play_countdown(go: bool = false) -> void:
 func play_ko() -> void:
 	play_tone(420.0, 75.0, 0.45, "saw", 0.32)
 
+func play_ult_cutin() -> void:
+	play_tone(330.0, 990.0, 0.34, "square", 0.30)
+	play_tone(165.0, 660.0, 0.38, "saw", 0.26)
+
 func _process(_delta: float) -> void:
 	for i in range(_players.size()):
 		var s: Dictionary = _active_sounds[i]

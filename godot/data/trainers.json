@@ -48,8 +48,8 @@
       "sprite": "res://assets/trainers/ash.png",
       "color": "#facc15",
       "team_buff": "+15% Ult/Mega gain on 3-hit combos",
-      "aces": ["charizard"],
-      "ace_desc": "High-tempo combo & Shadow Step synergy"
+      "aces": ["pikachu", "charizard"],
+      "ace_desc": "Pikachu & Charizard: High-tempo combo & Shadow Step synergy"
     },
     "gold": {
       "id": "gold",
@@ -58,8 +58,8 @@
       "sprite": "res://assets/trainers/gold.png",
       "color": "#fbbf24",
       "team_buff": "+10% Move Speed & faster Sprint ramp",
-      "aces": ["charizard", "blastoise"],
-      "ace_desc": "Agile kiting & Dash-Cancel fluidity"
+      "aces": ["sceptile", "charizard", "blastoise"],
+      "ace_desc": "Sceptile: Agile kiting & Dash-Cancel fluidity"
     },
     "cynthia": {
       "id": "cynthia",

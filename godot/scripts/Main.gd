@@ -54,11 +54,16 @@ var selected_rival_trainer: String = "red"
 var enemy_callout_timer: float = 0.0
 var player_callout_timer: float = 0.0
 var _popups: Array[Dictionary] = []
+var _floating_callouts: Array[Dictionary] = []
 var _last_p_mood: String = ""
 var _last_b_mood: String = ""
 var _dodge_flash_timer: float = 0.0
 var _dodge_flash_overlay: Control = null
+var _ult_cutin_overlay: Control = null
+var _ult_cutin_state: Dictionary = {}
+var _world_overlay: Node2D = null
 var _slowmo_token: int = 0
+var _ko_token: int = 0
 
 func _ready() -> void:
 	setup_screen.start_requested.connect(_on_setup_start_requested)
@@ -69,6 +74,7 @@ func _ready() -> void:
 	$CanvasLayer/ResultPanel/Margin/VBox/ChangeBtn.pressed.connect(_return_to_setup)
 
 	intro = PokeballIntro.new()
+	intro.pokemon_materialized.connect(_on_pokemon_materialized)
 	intro.intro_finished.connect(_on_intro_finished)
 	add_child(intro)
 
@@ -77,6 +83,10 @@ func _ready() -> void:
 	boss_ai.trainer_command.connect(_show_enemy_callout)
 	add_child(boss_ai)
 
+	arena.terrain_reaction_triggered.connect(func(pos: Vector2, label: String, col: Color) -> void:
+		_spawn_popup(pos + Vector2(0.0, -24.0), label, col)
+	)
+
 	# Full-screen cyan/gold edge-vignette overlay for Shadow Step Perfect Dodge
 	_dodge_flash_overlay = Control.new()
 	_dodge_flash_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -84,6 +94,19 @@ func _ready() -> void:
 	_dodge_flash_overlay.draw.connect(_draw_dodge_vignette)
 	battle_hud.add_child(_dodge_flash_overlay)
 	battle_hud.move_child(_dodge_flash_overlay, 0)
+
+	# Full-screen cinematic 100%-meter Ultimate Super-Freeze Cut-In overlay
+	_ult_cutin_overlay = Control.new()
+	_ult_cutin_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ult_cutin_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ult_cutin_overlay.draw.connect(_draw_ult_cutin)
+	battle_hud.add_child(_ult_cutin_overlay)
+
+	# High-z world overlay so floating callouts, popups, and reticle always render above fighters/VFX
+	_world_overlay = Node2D.new()
+	_world_overlay.z_index = 95
+	_world_overlay.draw.connect(_draw_world_overlay)
+	add_child(_world_overlay)
 
 	_show_setup_screen()
 
@@ -132,6 +155,7 @@ func _clear_battle_entities() -> void:
 		active_clash.queue_free()
 		active_clash = null
 	_popups.clear()
+	_floating_callouts.clear()
 
 func _start_battle() -> void:
 	Engine.time_scale = 1.0
@@ -159,21 +183,29 @@ func _start_battle() -> void:
 	player = FIGHTER_SCENE.instantiate() as Fighter
 	player.fighter_id = selected_player_id
 	player.is_player = true
-	player.position = Vector2(380.0, 446.0)
+	player.position = Vector2(475.0, 558.0)
 	player.arena = arena
 	player.camera = camera
 	player.combat_locked = true
+	player.visible = false
+	player.scale = Vector2(0.15, 0.15)
 	add_child(player)
+	player.set_trainer(selected_player_trainer)
 
 	boss = FIGHTER_SCENE.instantiate() as Fighter
 	boss.fighter_id = selected_boss_id
 	boss.is_player = false
-	boss.position = Vector2(900.0, 446.0)
+	boss.position = Vector2(1125.0, 558.0)
 	boss.face_angle = PI
 	boss.arena = arena
 	boss.camera = camera
 	boss.combat_locked = true
+	boss.visible = false
+	boss.scale = Vector2(0.15, 0.15)
 	add_child(boss)
+	boss.set_trainer(selected_rival_trainer)
+	boss.spell_break_max_locks = 3 if selected_tier == "champion" else 2
+	boss.spell_break_locks = boss.spell_break_max_locks
 
 	player.rival = boss
 	boss.rival = player
@@ -184,14 +216,26 @@ func _start_battle() -> void:
 	player.perfect_dodge_triggered.connect(_on_perfect_dodge)
 	player.hydro_spin_triggered.connect(_on_hydro_spin)
 	player.rapid_spin_impact.connect(_on_rapid_spin_impact)
+	player.wall_splat_triggered.connect(_on_wall_splat)
 	player.ko_triggered.connect(_on_fighter_ko)
 
 	boss.spell_break_triggered.connect(_on_spell_break)
 	boss.rapid_spin_impact.connect(_on_rapid_spin_impact)
+	boss.wall_splat_triggered.connect(_on_wall_splat)
 	boss.ko_triggered.connect(_on_fighter_ko)
 
 	boss_ai.setup(boss, player, selected_tier, selected_rival_trainer)
 	intro.start_intro(player.position, boss.position)
+
+func _on_pokemon_materialized() -> void:
+	for f: Fighter in [player, boss]:
+		if is_instance_valid(f):
+			f.visible = true
+			f.scale = Vector2(0.15, 0.15)
+			f.animator.trigger_hit_flash()
+			var tw := create_tween()
+			tw.tween_property(f, "scale", Vector2(1.12, 1.12), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(f, "scale", Vector2.ONE, 0.10)
 
 func _on_intro_finished() -> void:
 	if is_instance_valid(player):
@@ -306,6 +350,22 @@ func _spawn_fighter_attack(caster: Fighter, target: Fighter, move_key: String, o
 						"type": "PSYCHIC", "vfx": "wol_mind_lance", "hit_kind": "standard",
 						"damage": 22.0, "poise": 22.0, "speed": 620.0, "radius": 16.0, "range": 480.0, "pierce": true
 					})
+			"pikachu":
+				# Thunderbolt: high-speed instant lightning pillar beam
+				_spawn_beam(caster, target, origin, angle, {
+					"type": "ELECTRIC", "vfx": "thunderbolt", "hit_kind": "standard",
+					"damage": float(m2.get("damage", 26)), "poise": 22.0,
+					"max_len": 580.0, "expand_speed": 1400.0, "width_start": 18.0, "width_end": 46.0, "life": 0.44,
+				})
+			"sceptile":
+				# Giga Drain: piercing verdant energy orb + heals Sceptile on cast
+				caster.hp = minf(caster.max_hp, caster.hp + 12.0)
+				_spawn_popup(caster.global_position + Vector2(0.0, -54.0), "+12 HP", Color("#4ade80"))
+				_spawn_projectile(caster, target, origin, angle, {
+					"type": "GRASS", "vfx": "wol_leaf_blade", "hit_kind": "standard",
+					"damage": float(m2.get("damage", 24)), "poise": 22.0,
+					"speed": 600.0, "radius": 16.0, "range": 520.0, "pierce": true,
+				})
 			_:
 				# Deoxys Psycho Boost Homing Orb
 				_spawn_projectile(caster, target, origin, angle, {
@@ -313,20 +373,67 @@ func _spawn_fighter_attack(caster: Fighter, target: Fighter, move_key: String, o
 					"damage": float(m2.get("damage", 28)), "poise": 24.0,
 					"speed": 520.0, "radius": 16.0, "range": 560.0, "homing": true
 				})
-	elif move_key == "signature":
+	elif move_key == "signature" or move_key == "signature_ult":
+		var is_cinematic := (move_key == "signature_ult")
 		var is_twin := (caster.fighter_id == "blastoise")
+		var ult_name := _get_cinematic_ult_name(caster.fighter_id)
+		if is_cinematic:
+			_trigger_ult_cutin(caster, ult_name)
+			if caster.fighter_id == "charizard":
+				# BLUE FLARE OVERDRIVE: massive blue-fire plasma beam + 4 molten scorch craters
+				_spawn_beam(caster, target, origin, angle, {
+					"type": "FIRE", "vfx": "blast_burn", "hit_kind": "signature",
+					"damage": 58.0, "poise": 48.0, "max_len": 780.0, "expand_speed": 1100.0,
+					"width_start": 40.0, "width_end": 96.0, "life": 0.85,
+				})
+				var dir_c := Vector2(cos(angle), sin(angle))
+				for k in range(4):
+					arena.spawn_ground_decal(origin + dir_c * (130.0 + float(k) * 140.0), "scorch", 54.0, 11.0)
+				return
+			elif caster.fighter_id == "blastoise":
+				# TIDAL CATACLYSM: mega twin Hydro Cannon + 4 courtyard flood puddles
+				_spawn_beam(caster, target, origin, angle, {
+					"type": "WATER", "vfx": "hydro_cannon", "hit_kind": "signature",
+					"damage": 56.0, "poise": 48.0, "max_len": 760.0, "expand_speed": 1120.0,
+					"width_start": 38.0, "width_end": 92.0, "is_twin": true, "life": 0.85,
+				})
+				var dir_b := Vector2(cos(angle), sin(angle))
+				for k in range(4):
+					arena.spawn_ground_decal(origin + dir_b * (120.0 + float(k) * 140.0), "water_pool", 56.0, 12.0)
+				return
+			elif caster.fighter_id == "mewtwo":
+				# PSYCHIC SINGULARITY: pulls rival toward beam axis + massive Psystrike
+				if is_instance_valid(target) and target.hp > 0.0:
+					var pull := (origin + Vector2(cos(angle), sin(angle)) * 220.0 - target.global_position).normalized()
+					target.knockback_vel += pull * 130.0
+				_spawn_beam(caster, target, origin, angle, {
+					"type": "PSYCHIC", "vfx": "psystrike", "hit_kind": "signature",
+					"damage": 58.0, "poise": 52.0, "max_len": 780.0, "expand_speed": 1150.0,
+					"width_start": 38.0, "width_end": 90.0, "life": 0.84,
+				})
+				return
+			elif caster.fighter_id == "deoxys":
+				# COSMIC METEOR FALL: 3 sequenced orbital beams (-12°, 0°, +12°)
+				for deg_off: float in [-12.0, 0.0, 12.0]:
+					_spawn_beam(caster, target, origin, angle + deg_to_rad(deg_off), {
+						"type": "PSYCHIC", "vfx": "psycho_boost", "hit_kind": "signature",
+						"damage": 24.0, "poise": 20.0, "max_len": 740.0, "expand_speed": 1180.0,
+						"width_start": 24.0, "width_end": 58.0, "life": 0.78,
+					})
+				return
+
 		_spawn_beam(caster, target, origin, angle, {
 			"type": str(ult.get("type", "FIRE")),
 			"vfx": str(ult.get("vfx", "hydro_cannon")),
 			"hit_kind": "signature",
-			"damage": float(ult.get("damage", 45)),
-			"poise": 38.0,
-			"max_len": 640.0,
+			"damage": float(ult.get("damage", 45)) * (1.25 if is_cinematic else 1.0),
+			"poise": 46.0 if is_cinematic else 38.0,
+			"max_len": 740.0 if is_cinematic else 640.0,
 			"expand_speed": 1040.0 if is_twin else 920.0,
-			"width_start": 32.0,
-			"width_end": 74.0,
+			"width_start": 38.0 if is_cinematic else 32.0,
+			"width_end": 88.0 if is_cinematic else 74.0,
 			"is_twin": is_twin,
-			"life": 0.72,
+			"life": 0.82 if is_cinematic else 0.72,
 		})
 
 func _spawn_projectile(caster: Fighter, target: Fighter, origin: Vector2, angle: float, cfg: Dictionary) -> void:
@@ -398,6 +505,11 @@ func _on_hit_resolved(pos: Vector2, res: Dictionary, _move_type: String) -> void
 		_spawn_popup(pos + Vector2(0, -38), react + "!", Color("#38bdf8"))
 	if res.get("poise_broken", false):
 		_spawn_popup(pos + Vector2(0, -54), "STAGGERED!", Color("#facc15"))
+	if res.get("lock_cracked", false):
+		_spawn_popup(pos + Vector2(0, -54), "LOCK CRACKED!", Color("#fde047"))
+
+func _on_wall_splat(_f: Fighter, pos: Vector2) -> void:
+	_spawn_popup(pos + Vector2(0.0, -48.0), "WALL SPLAT! +14", Color("#fb923c"))
 
 func _on_perfect_dodge(f: Fighter) -> void:
 	if f.is_player:
@@ -416,6 +528,83 @@ func _trigger_shadow_step_slowmo() -> void:
 		if _slowmo_token == my_token:
 			Engine.time_scale = 1.0
 	)
+
+func _get_cinematic_ult_name(f_id: String) -> String:
+	match f_id:
+		"charizard": return "BLUE FLARE OVERDRIVE!"
+		"blastoise": return "TIDAL CATACLYSM!"
+		"mewtwo": return "PSYCHIC SINGULARITY!"
+		"deoxys": return "COSMIC METEOR FALL!"
+		"pikachu": return "VOLT OVERLOAD!"
+		"sceptile": return "FRENZY PLANT!"
+		_: return "ULTIMATE BURST!"
+
+func _trigger_ult_cutin(caster: Fighter, ult_name: String) -> void:
+	var fd := GameData.get_fighter(caster.fighter_id)
+	var col := Color.html(str(fd.get("color", "#38bdf8")))
+	var tr_id := selected_player_trainer if caster.is_player else selected_rival_trainer
+	_ult_cutin_state = {
+		"timer": 0.62,
+		"max_timer": 0.62,
+		"name": ult_name,
+		"color": col,
+		"poke_tex": GameData.get_fighter_portrait_texture(caster.fighter_id, "angry"),
+		"trainer_tex": GameData.get_trainer_texture(tr_id),
+	}
+	arena.flare_braziers(col, 3.5)
+	SynthAudio.play_ult_cutin()
+	_slowmo_token += 1
+	var my_token := _slowmo_token
+	Engine.time_scale = 0.08
+	if camera != null:
+		camera.add_zoom_pulse(0.075)
+	var t := get_tree().create_timer(0.42, true, false, true)
+	t.timeout.connect(func() -> void:
+		if _slowmo_token == my_token:
+			Engine.time_scale = 1.0
+	)
+
+func _draw_ult_cutin() -> void:
+	if _ult_cutin_state.is_empty() or _ult_cutin_overlay == null:
+		return
+	var rem: float = _ult_cutin_state["timer"]
+	if rem <= 0.0:
+		return
+	var max_t: float = _ult_cutin_state["max_timer"]
+	var prog := 1.0 - clampf(rem / max_t, 0.0, 1.0)
+	var alpha := clampf(rem / 0.16, 0.0, 1.0)
+	var sz := _ult_cutin_overlay.size
+	var col: Color = _ult_cutin_state["color"]
+	# Dimmed arena backdrop
+	_ult_cutin_overlay.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.02, 0.03, 0.08, 0.52 * alpha))
+	# Bold diagonal cut-in band sliding across center screen
+	var slide := lerpf(-220.0, 0.0, clampf(prog / 0.22, 0.0, 1.0))
+	var band_y := sz.y * 0.5 - 64.0
+	var band_h := 128.0
+	var poly := PackedVector2Array([
+		Vector2(0.0, band_y + 18.0),
+		Vector2(sz.x, band_y - 18.0),
+		Vector2(sz.x, band_y + band_h - 18.0),
+		Vector2(0.0, band_y + band_h + 18.0),
+	])
+	_ult_cutin_overlay.draw_colored_polygon(poly, Color(0.04, 0.06, 0.14, 0.94 * alpha))
+	_ult_cutin_overlay.draw_line(poly[0], poly[1], Color(col.r, col.g, col.b, 0.95 * alpha), 4.0)
+	_ult_cutin_overlay.draw_line(poly[3], poly[2], Color(col.r, col.g, col.b, 0.95 * alpha), 4.0)
+	# Speed-lines
+	for i in range(6):
+		var ly := band_y + 14.0 + float(i) * 20.0
+		var lx := fmod(prog * 900.0 + float(i) * 210.0, sz.x)
+		_ult_cutin_overlay.draw_line(Vector2(lx, ly), Vector2(lx + 180.0, ly - 5.0), Color(col.r, col.g, col.b, 0.42 * alpha), 2.0)
+	var p_tex: Texture2D = _ult_cutin_state.get("poke_tex", null)
+	if p_tex != null:
+		_ult_cutin_overlay.draw_texture_rect(p_tex, Rect2(140.0 + slide, band_y + 8.0, 112.0, 112.0), false, Color(1.0, 1.0, 1.0, alpha))
+	var t_tex: Texture2D = _ult_cutin_state.get("trainer_tex", null)
+	if t_tex != null:
+		_ult_cutin_overlay.draw_texture_rect(t_tex, Rect2(sz.x - 248.0 - slide, band_y + 12.0, 104.0, 104.0), false, Color(1.0, 1.0, 1.0, alpha))
+	var font := ThemeDB.fallback_font
+	var title: String = _ult_cutin_state["name"]
+	_ult_cutin_overlay.draw_string(font, Vector2(280.0 + slide * 0.4 + 2.0, band_y + 78.0 + 2.0), title, HORIZONTAL_ALIGNMENT_CENTER, sz.x - 560.0, 34, Color(0.0, 0.0, 0.0, 0.90 * alpha))
+	_ult_cutin_overlay.draw_string(font, Vector2(280.0 + slide * 0.4, band_y + 78.0), title, HORIZONTAL_ALIGNMENT_CENTER, sz.x - 560.0, 34, Color(1.0, 0.98, 0.86, alpha))
 
 func _draw_dodge_vignette() -> void:
 	if _dodge_flash_timer <= 0.0 or _dodge_flash_overlay == null:
@@ -442,7 +631,6 @@ func _on_spell_break(_boss: Fighter, breaker: Fighter) -> void:
 	camera.add_zoom_pulse(0.04)
 
 func _on_fighter_ko(ko_fighter: Fighter) -> void:
-	Engine.time_scale = 1.0
 	in_battle = false
 	if is_instance_valid(player):
 		player.combat_locked = true
@@ -456,22 +644,51 @@ func _on_fighter_ko(ko_fighter: Fighter) -> void:
 		selected_boss_id.capitalize() if player_won else selected_player_id.capitalize(),
 		selected_tier.capitalize(),
 	]
-	result_panel.visible = true
+	# Brief KO slow-mo + zoom-in so the player sees the full 1.15s KO faint animation before ResultPanel
+	_ko_token += 1
+	var my_ko := _ko_token
+	_slowmo_token += 1
+	var my_sl := _slowmo_token
+	Engine.time_scale = 0.25
+	if camera != null:
+		camera.add_zoom_pulse(0.07)
+	var t_sl := get_tree().create_timer(0.32, true, false, true)
+	t_sl.timeout.connect(func() -> void:
+		if _slowmo_token == my_sl:
+			Engine.time_scale = 1.0
+	)
+	var t_res := get_tree().create_timer(1.25, true, false, true)
+	t_res.timeout.connect(func() -> void:
+		if _ko_token == my_ko and not setup_screen.visible:
+			result_panel.visible = true
+	)
 
-func _show_enemy_callout(speaker: String, line: String, col: Color) -> void:
-	enemy_callout_lbl.text = "%s: \"%s\"" % [speaker, line]
-	enemy_callout_lbl.add_theme_color_override("font_color", col.lightened(0.32))
-	_pop_callout_banner(enemy_callout_panel, col)
-	enemy_callout_timer = 2.6
+func _show_enemy_callout(_speaker: String, line: String, col: Color) -> void:
+	enemy_callout_panel.visible = false
+	if is_instance_valid(boss):
+		_spawn_floating_callout(boss, line, col, GameData.get_trainer_texture(selected_rival_trainer))
 	arena.trigger_trainer_hop(false)
 
 func _show_player_callout(line: String, col: Color) -> void:
-	var p_tr_name := str(GameData.get_trainer(selected_player_trainer).get("name", "TRAINER")).to_upper()
-	player_callout_lbl.text = "%s: \"%s\"" % [p_tr_name, line]
-	player_callout_lbl.add_theme_color_override("font_color", col.lightened(0.25))
-	_pop_callout_banner(player_callout_panel, col)
-	player_callout_timer = 2.2
+	player_callout_panel.visible = false
+	if is_instance_valid(player):
+		_spawn_floating_callout(player, line, col, GameData.get_trainer_texture(selected_player_trainer))
 	arena.trigger_trainer_hop(true)
+
+func _spawn_floating_callout(target_f: Fighter, text: String, col: Color, trainer_tex: Texture2D) -> void:
+	# Replace any existing callout on the same fighter so bubbles stay crisp & readable
+	for i in range(_floating_callouts.size() - 1, -1, -1):
+		if _floating_callouts[i]["fighter"] == target_f:
+			_floating_callouts.remove_at(i)
+	_floating_callouts.append({
+		"fighter": target_f,
+		"pos": target_f.global_position,
+		"text": text,
+		"color": col,
+		"tex": trainer_tex,
+		"age": 0.0,
+		"max_life": 1.65,
+	})
 
 func _pop_callout_banner(panel: PanelContainer, accent: Color) -> void:
 	var sb := StyleBoxFlat.new()
@@ -508,6 +725,12 @@ func _process(delta: float) -> void:
 		_dodge_flash_timer = maxf(0.0, _dodge_flash_timer - real_dt)
 		if _dodge_flash_overlay != null:
 			_dodge_flash_overlay.queue_redraw()
+	if not _ult_cutin_state.is_empty():
+		_ult_cutin_state["timer"] = float(_ult_cutin_state["timer"]) - real_dt
+		if _ult_cutin_overlay != null:
+			_ult_cutin_overlay.queue_redraw()
+		if float(_ult_cutin_state["timer"]) <= 0.0:
+			_ult_cutin_state.clear()
 	if enemy_callout_timer > 0.0:
 		enemy_callout_timer -= delta
 		if enemy_callout_timer <= 0.0:
@@ -524,9 +747,19 @@ func _process(delta: float) -> void:
 		if _popups[i]["life"] <= 0.0:
 			_popups.remove_at(i)
 
+	for i in range(_floating_callouts.size() - 1, -1, -1):
+		var fc: Dictionary = _floating_callouts[i]
+		fc["age"] = float(fc["age"]) + real_dt
+		var tf: Fighter = fc["fighter"] as Fighter
+		if is_instance_valid(tf):
+			fc["pos"] = tf.global_position
+		if float(fc["age"]) >= float(fc["max_life"]):
+			_floating_callouts.remove_at(i)
+
 	if in_battle and is_instance_valid(player) and is_instance_valid(boss):
 		_sync_hud()
-	queue_redraw()
+	if _world_overlay != null:
+		_world_overlay.queue_redraw()
 
 func _sync_hud() -> void:
 	var p_fd := GameData.get_fighter(player.fighter_id)
@@ -576,12 +809,13 @@ func _sync_hud() -> void:
 	countdown_lbl.visible = not banner.is_empty()
 	countdown_lbl.text = banner
 
-	# Sea of Stars Spell-Break Badge over Boss
+	# Sea of Stars Spell-Break Badge over Boss (converted to screen coordinates for dynamic camera)
 	spell_break_lbl.visible = boss.is_spell_break_channeling
 	if spell_break_lbl.visible:
-		spell_break_lbl.position = boss.global_position + Vector2(-88.0, -108.0)
+		var screen_p := get_viewport().get_canvas_transform() * (boss.global_position + Vector2(0.0, -108.0))
+		spell_break_lbl.position = Vector2(clampf(screen_p.x - 88.0, 12.0, 1090.0), clampf(screen_p.y, 82.0, 680.0))
 
-func _draw() -> void:
+func _draw_world_overlay() -> void:
 	# Subtle aiming reticle only when player is actively mouse-aiming (gold inside ±18° soft-lock cone)
 	if in_battle and is_instance_valid(player) and not player.combat_locked and player.is_mouse_aim_active():
 		var m_pos := get_global_mouse_position()
@@ -596,17 +830,60 @@ func _draw() -> void:
 			locked = absf(angle_difference(raw_ang, boss_ang)) <= deg_to_rad(18.0)
 		var r_col := Color("#facc15", 0.92) if locked else Color("#e0f2fe", 0.72)
 		var r_sz := 11.0 if locked else 9.0
-		draw_arc(m_pos, r_sz, 0.0, TAU, 20, r_col, 2.0)
-		draw_circle(m_pos, 2.2, r_col)
-		draw_line(m_pos + Vector2(-r_sz - 4.0, 0.0), m_pos + Vector2(-r_sz + 3.0, 0.0), r_col, 1.8)
-		draw_line(m_pos + Vector2(r_sz - 3.0, 0.0), m_pos + Vector2(r_sz + 4.0, 0.0), r_col, 1.8)
-		draw_line(m_pos + Vector2(0.0, -r_sz - 4.0), m_pos + Vector2(0.0, -r_sz + 3.0), r_col, 1.8)
-		draw_line(m_pos + Vector2(0.0, r_sz - 3.0), m_pos + Vector2(0.0, r_sz + 4.0), r_col, 1.8)
+		_world_overlay.draw_arc(m_pos, r_sz, 0.0, TAU, 20, r_col, 2.0)
+		_world_overlay.draw_circle(m_pos, 2.2, r_col)
+		_world_overlay.draw_line(m_pos + Vector2(-r_sz - 4.0, 0.0), m_pos + Vector2(-r_sz + 3.0, 0.0), r_col, 1.8)
+		_world_overlay.draw_line(m_pos + Vector2(r_sz - 3.0, 0.0), m_pos + Vector2(r_sz + 4.0, 0.0), r_col, 1.8)
+		_world_overlay.draw_line(m_pos + Vector2(0.0, -r_sz - 4.0), m_pos + Vector2(0.0, -r_sz + 3.0), r_col, 1.8)
+		_world_overlay.draw_line(m_pos + Vector2(0.0, r_sz - 3.0), m_pos + Vector2(0.0, r_sz + 4.0), r_col, 1.8)
 
 	var font := ThemeDB.fallback_font
 	for pop in _popups:
 		var a := clampf(pop["life"] / pop["max_life"], 0.0, 1.0)
 		var c: Color = pop["color"]
 		c.a = a
-		draw_string(font, pop["pos"] + Vector2(1, 1), pop["text"], HORIZONTAL_ALIGNMENT_CENTER, -1, 16, Color(0, 0, 0, a * 0.85))
-		draw_string(font, pop["pos"], pop["text"], HORIZONTAL_ALIGNMENT_CENTER, -1, 16, c)
+		_world_overlay.draw_string(font, pop["pos"] + Vector2(1, 1), pop["text"], HORIZONTAL_ALIGNMENT_CENTER, -1, 16, Color(0, 0, 0, a * 0.85))
+		_world_overlay.draw_string(font, pop["pos"], pop["text"], HORIZONTAL_ALIGNMENT_CENTER, -1, 16, c)
+
+	# On-Pokémon Floating Attack Callouts (pop-in scale + gentle upward float + fade-out)
+	for fc in _floating_callouts:
+		var age: float = fc["age"]
+		var max_l: float = fc["max_life"]
+		var fade_in := clampf(age / 0.12, 0.0, 1.0)
+		var fade_out := clampf((max_l - age) / 0.45, 0.0, 1.0)
+		var alpha := fade_in * fade_out
+		var pop_sc := lerpf(0.75, 1.04, clampf(age / 0.12, 0.0, 1.0)) if age < 0.12 else lerpf(1.04, 1.0, clampf((age - 0.12) / 0.10, 0.0, 1.0))
+		var drift_y := -18.0 * clampf(age / max_l, 0.0, 1.0)
+		var base_pos: Vector2 = fc["pos"]
+		var head_off := 88.0
+		var tf: Fighter = fc["fighter"] as Fighter
+		if is_instance_valid(tf):
+			var hb := tf.animator.get_hitbox_info()
+			head_off = float(hb["vis_h"]) + 28.0
+		var anchor := Vector2(
+			clampf(base_pos.x, 165.0, GameData.WORLD_W - 165.0),
+			clampf(base_pos.y - head_off + drift_y, 70.0, GameData.WORLD_H - 90.0)
+		)
+		var txt: String = fc["text"]
+		var txt_w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		var has_tex: bool = fc["tex"] != null
+		var box_w := clampf(txt_w + (54.0 if has_tex else 28.0), 120.0, 340.0)
+		var box_h := 36.0
+		var col: Color = fc["color"]
+		_world_overlay.draw_set_transform(anchor, 0.0, Vector2(pop_sc, pop_sc))
+		var bg_rect := Rect2(-box_w * 0.5, -box_h, box_w, box_h)
+		_world_overlay.draw_rect(bg_rect, Color(0.05, 0.07, 0.12, 0.90 * alpha))
+		_world_overlay.draw_rect(bg_rect, Color(col.r, col.g, col.b, 0.95 * alpha), false, 2.2)
+		# Small speech tail pointing down toward the Pokémon
+		var tail := PackedVector2Array([Vector2(-6.0, 0.0), Vector2(6.0, 0.0), Vector2(0.0, 8.0)])
+		_world_overlay.draw_colored_polygon(tail, Color(col.r, col.g, col.b, 0.92 * alpha))
+		var text_x := -box_w * 0.5 + 12.0
+		if has_tex:
+			var t_tex: Texture2D = fc["tex"]
+			_world_overlay.draw_texture_rect(t_tex, Rect2(-box_w * 0.5 + 6.0, -box_h + 4.0, 28.0, 28.0), false, Color(1.0, 1.0, 1.0, alpha))
+			text_x = -box_w * 0.5 + 40.0
+		var txt_col := col.lightened(0.32)
+		txt_col.a = alpha
+		_world_overlay.draw_string(font, Vector2(text_x + 1.0, -12.0 + 1.0), txt, HORIZONTAL_ALIGNMENT_LEFT, box_w - 44.0, 15, Color(0.0, 0.0, 0.0, 0.85 * alpha))
+		_world_overlay.draw_string(font, Vector2(text_x, -12.0), txt, HORIZONTAL_ALIGNMENT_LEFT, box_w - 44.0, 15, txt_col)
+		_world_overlay.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

@@ -35,14 +35,20 @@ static func apply_hit(
 		defender.trigger_perfect_dodge()
 		return result
 
-	# 2. Sea of Stars Spell-Break check on Boss Signature Channel
+	# 2. Sea of Stars Multi-Pip Spell-Break check on Boss Signature Channel
 	if defender.is_spell_break_channeling:
 		if hit_kind == "basic":
 			result["bounced"] = true
 			return result
 		else:
-			result["spell_break"] = true
-			defender.trigger_spell_break(attacker)
+			defender.spell_break_locks = maxi(0, defender.spell_break_locks - 1)
+			if defender.spell_break_locks <= 0:
+				result["spell_break"] = true
+				defender.trigger_spell_break(attacker)
+				defender.spell_break_locks = defender.spell_break_max_locks
+			else:
+				result["lock_cracked"] = true
+				SynthAudio.play_glint()
 
 	# 3. Type Effectiveness
 	var def_data := GameData.get_fighter(defender.fighter_id)
@@ -57,13 +63,22 @@ static func apply_hit(
 	if is_counter:
 		result["counter"] = true
 
-	# 5. Archetype Passives & Counter-Cast buff
+	# 5. Archetype Passives, Counter-Cast & Live Trainer Buffs + Ace Synergy
 	var dmg := base_damage * type_mult
 	if is_counter:
 		dmg *= 1.25
 	if attacker.counter_cast_timer > 0.0:
 		dmg *= 1.25
 		attacker.counter_cast_timer = 0.0
+	if attacker.has_ace_synergy:
+		dmg *= 1.08
+	if attacker.trainer_id == "red" and (hit_kind == "standard" or hit_kind == "signature"):
+		dmg *= 1.12
+	elif attacker.trainer_id == "giovanni" and hit_kind != "basic":
+		dmg *= 1.15
+		knockback_force *= 1.15
+	elif attacker.trainer_id == "cynthia" and (is_counter or type_mult > 1.0):
+		dmg *= 1.15
 	if attacker.fighter_id == "charizard" and attacker.hp <= attacker.max_hp * 0.40 and move_type == "FIRE":
 		dmg *= 1.22 # Blaze passive
 	if defender.fighter_id == "blastoise" and defender.fsm.phase == FrameStateMachine.Phase.DASH:
@@ -76,17 +91,44 @@ static func apply_hit(
 		elif defender.is_boss_telegraphing and not result["spell_break"]:
 			dmg *= 0.48
 
-	# 6. Primer-Detonator Elemental Reactions
-	var reaction := _resolve_elemental_reaction(defender, move_type)
-	if not reaction.is_empty():
-		result["reaction"] = reaction
-		if reaction == "VAPORIZE":
-			dmg *= 1.30
-		elif reaction == "MIND MELT":
-			dmg *= 1.18
-			defender.fsm.apply_hitstun(0.50)
-		elif reaction == "RESONANCE NOVA":
-			dmg *= 1.22
+	# 6. Primer-Detonator Elemental Reactions + Frostbite Shatter
+	if defender.frost_slow_timer > 0.0 and hit_kind != "basic":
+		defender.frost_slow_timer = 0.0
+		dmg *= 1.35
+		result["reaction"] = "SHATTER"
+	else:
+		var reaction := _resolve_elemental_reaction(defender, move_type)
+		if not reaction.is_empty():
+			result["reaction"] = reaction
+			if attacker.trainer_id == "blue":
+				dmg *= 1.20 # Blue: +20% Reaction damage
+			match reaction:
+				"VAPORIZE":
+					dmg *= 1.30
+				"MIND MELT":
+					dmg *= 1.18
+					defender.fsm.apply_hitstun(0.50)
+				"OVERLOAD":
+					dmg *= 1.22
+					poise_dmg *= 2.0
+					knockback_force *= 1.35
+				"ELECTRO-CHARGE":
+					dmg *= 1.12
+					defender.electro_charge_ticks = 3
+					defender.electro_charge_timer = 0.48
+				"BLOOM":
+					dmg *= 1.15
+					if defender.arena != null:
+						defender.arena.spawn_bloom_pod(defender.global_position, attacker, defender)
+				"WILDFIRE":
+					dmg *= 1.15
+					if defender.arena != null:
+						defender.arena.spawn_wildfire_ring(defender.global_position, attacker, defender)
+				"FROSTBITE":
+					dmg *= 1.15
+					defender.frost_slow_timer = 1.25
+				_:
+					dmg *= 1.22
 
 	dmg = maxf(2.0, roundf(dmg))
 	defender.take_damage(dmg, knockback_dir * knockback_force, is_counter)
@@ -131,5 +173,15 @@ static func _resolve_elemental_reaction(defender: Fighter, incoming_type: String
 			return "VAPORIZE"
 		"FIRE+PSYCHIC", "PSYCHIC+WATER":
 			return "MIND MELT"
+		"ELECTRIC+WATER":
+			return "ELECTRO-CHARGE"
+		"ELECTRIC+FIRE":
+			return "OVERLOAD"
+		"GRASS+WATER":
+			return "BLOOM"
+		"FIRE+GRASS":
+			return "WILDFIRE"
+		"ICE+WATER":
+			return "FROSTBITE"
 		_:
 			return "RESONANCE NOVA"

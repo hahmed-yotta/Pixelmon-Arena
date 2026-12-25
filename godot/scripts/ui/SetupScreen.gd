@@ -325,10 +325,10 @@ func _build_ui() -> void:
 		tr_grid.add_child(card)
 		_trainer_cards[tid] = card
 
-	# ==================== 4. ACTIVE CASTER ROSTER GRID (4 RICH CARDS) ====================
+	# ==================== 4. ACTIVE CASTER ROSTER GRID (6 COMPACT CARDS) ====================
 	var roster_hbox := HBoxContainer.new()
 	roster_hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	roster_hbox.add_theme_constant_override("separation", 12)
+	roster_hbox.add_theme_constant_override("separation", 8)
 	root_vbox.add_child(roster_hbox)
 
 	for fid: String in GameData.active_roster_ids:
