@@ -1,0 +1,36 @@
+{
+  "colors": {
+    "GRASS":    { "bg": "#10b981", "text": "#a7f3d0", "hex": "#34d399" },
+    "GHOST":    { "bg": "#8b5cf6", "text": "#ddd6fe", "hex": "#a78bfa" },
+    "FIRE":     { "bg": "#f97316", "text": "#fed7aa", "hex": "#fb923c" },
+    "WATER":    { "bg": "#3b82f6", "text": "#bfdbfe", "hex": "#60a5fa" },
+    "ELECTRIC": { "bg": "#eab308", "text": "#fef08a", "hex": "#facc15" },
+    "FIGHTING": { "bg": "#ef4444", "text": "#fecaca", "hex": "#f87171" },
+    "DRAGON":   { "bg": "#6366f1", "text": "#c7d2fe", "hex": "#818cf8" },
+    "PSYCHIC":  { "bg": "#ec4899", "text": "#fbcfe8", "hex": "#f472b6" },
+    "ICE":      { "bg": "#06b6d4", "text": "#cffafe", "hex": "#22d3ee" },
+    "DARK":     { "bg": "#475569", "text": "#e2e8f0", "hex": "#94a3b8" },
+    "ROCK":     { "bg": "#b45309", "text": "#fde68a", "hex": "#d97706" },
+    "STEEL":    { "bg": "#64748b", "text": "#f1f5f9", "hex": "#cbd5e1" },
+    "FAIRY":    { "bg": "#f472b6", "text": "#fce7f3", "hex": "#f472b6" },
+    "BUG":      { "bg": "#84cc16", "text": "#ecfccb", "hex": "#a3e635" },
+    "NORMAL":   { "bg": "#94a3b8", "text": "#f1f5f9", "hex": "#e2e8f0" }
+  },
+  "chart": {
+    "GRASS":    { "WATER": 2.0, "ROCK": 2.0, "FIRE": 0.5, "GRASS": 0.5, "DRAGON": 0.5, "STEEL": 0.5, "BUG": 0.5 },
+    "GHOST":    { "GHOST": 2.0, "PSYCHIC": 2.0, "DARK": 0.5 },
+    "FIRE":     { "GRASS": 2.0, "ICE": 2.0, "STEEL": 2.0, "BUG": 2.0, "WATER": 0.5, "FIRE": 0.5, "DRAGON": 0.5, "ROCK": 0.5 },
+    "WATER":    { "FIRE": 2.0, "ROCK": 2.0, "WATER": 0.5, "GRASS": 0.5, "DRAGON": 0.5 },
+    "ELECTRIC": { "WATER": 2.0, "GRASS": 0.5, "ELECTRIC": 0.5, "DRAGON": 0.5 },
+    "FIGHTING": { "ICE": 2.0, "DARK": 2.0, "ROCK": 2.0, "STEEL": 2.0, "GHOST": 0.5, "PSYCHIC": 0.5, "FAIRY": 0.5, "BUG": 0.5 },
+    "DRAGON":   { "DRAGON": 2.0, "STEEL": 0.5, "FAIRY": 0.5 },
+    "PSYCHIC":  { "FIGHTING": 2.0, "PSYCHIC": 0.5, "DARK": 0.5, "STEEL": 0.5 },
+    "ICE":      { "DRAGON": 2.0, "GRASS": 2.0, "FIRE": 0.5, "WATER": 0.5, "ICE": 0.5, "STEEL": 0.5 },
+    "DARK":     { "PSYCHIC": 2.0, "GHOST": 2.0, "FIGHTING": 0.5, "DARK": 0.5, "FAIRY": 0.5 },
+    "ROCK":     { "FIRE": 2.0, "ICE": 2.0, "BUG": 2.0, "FIGHTING": 0.5, "STEEL": 0.5 },
+    "STEEL":    { "ICE": 2.0, "ROCK": 2.0, "FAIRY": 2.0, "FIRE": 0.5, "WATER": 0.5, "ELECTRIC": 0.5, "STEEL": 0.5 },
+    "FAIRY":    { "DRAGON": 2.0, "FIGHTING": 2.0, "DARK": 2.0, "FIRE": 0.5, "STEEL": 0.5 },
+    "BUG":      { "GRASS": 2.0, "PSYCHIC": 2.0, "DARK": 2.0, "FIRE": 0.5, "FIGHTING": 0.5, "GHOST": 0.5, "STEEL": 0.5, "FAIRY": 0.5 },
+    "NORMAL":   { "ROCK": 0.5, "STEEL": 0.5, "GHOST": 0.5 }
+  }
+}

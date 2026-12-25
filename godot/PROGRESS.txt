@@ -1,0 +1,129 @@
+# POKE-ARENA: PIXEL CLASH (GODOT 4.8 PORT) — PROGRESS & CONTEXT LOG
+Updated: 2026-12-25 | Project Root: c:\Users\hasan_ilivu88\Downloads\Pokemon Game\godot
+
+Load this file first before making any changes to the Godot project so all architecture, tuning constants, Godot 4.8 constraints, and completed milestones are immediately in context.
+
+---
+
+## 1. ENVIRONMENT & VERIFICATION COMMANDS
+- Engine: **Godot 4.8.stable (Standard / GDScript)**
+  - Editor: `C:\Users\hasan_ilivu88\Downloads\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64.exe`
+  - Console CLI: `C:\Users\hasan_ilivu88\Downloads\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe`
+- OS / Shell: Windows PowerShell 5.1 (no `&&`/`||`, no working `python.exe` in PATH).
+- Viewport: `1280x768`, `canvas_items` stretch (`keep`), `TEXTURE_FILTER_NEAREST` (pixel-art crisp), 60Hz physics ticks, `GL Compatibility` renderer.
+- Legacy Web Build: All original HTML5/JS files (`index.html`, `styles.css`, `js/*`, `assets/*`) at the workspace root remain completely untouched.
+- **Validation Commands** (run from PowerShell after script/asset changes):
+  1. Re-import assets & refresh `class_name` cache (required after adding/renaming `class_name` scripts or adding textures):
+     `& "C:\Users\hasan_ilivu88\Downloads\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe" --headless --path "c:\Users\hasan_ilivu88\Downloads\Pokemon Game\godot" --import --quit`
+  2. Headless 60-frame boot & script-parse verification:
+     `& "C:\Users\hasan_ilivu88\Downloads\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe" --headless --path "c:\Users\hasan_ilivu88\Downloads\Pokemon Game\godot" --quit-after 60`
+
+---
+
+## 2. PROJECT SCOPE & ARCHITECTURE
+Strictly ports the curated **Boss Battle** build of *Poké-Arena: Pixel Clash*:
+- **4 Active Casters:** `charizard` (0006, Mega Charizard X flying), `blastoise` (0009, Mega Blastoise), `mewtwo` (0150, Mega Mewtwo Y), `deoxys` (0386, Attack/Defense/Speed/Normal formes).
+- **Excluded (intentionally parked):** Legacy 24-fighter roster, 6 older biome arenas, 3v3/6v6 tag modes, Wobbuffet Dummy Lab.
+
+### File Map (`godot/`)
+- `project.godot` — Config v5 (`4.8`, `GL Compatibility`), InputMap (`move_up/down/left/right`, `basic_attack`, `standard_attack`, `signature_attack`, `dodge_dash`, `toggle_hitboxes`, `toggle_mega`, `switch_fighter`, `pause`), Autoloads: `GameData`, `SynthAudio`.
+- `.gitignore` — Ignores `.godot/`, `*.import`, `export_presets.cfg`.
+- **Data (`data/`):**
+  - `fighters.json` — 4-caster stats, Tekken 60fps frame data, Blastoise heavy flags, passive metadata.
+  - `type_chart.json` — Type effectiveness matrix (including `NORMAL` for Blastoise physical Rapid Spin) & type colors.
+  - `pmd_manifest.json` — All 54 verified `res://assets/...` PMD base + Mega + Deoxys forme sprite sheets (0 missing).
+- **Assets (`assets/`):**
+  - `assets/pmd/` & `assets/pmd_mega/` — 8-dir PMDCollab sheets for `0006`, `0009`, `0150`, `0386` (including custom `mega_Fly-Anim.png` for Mega Charizard X).
+  - `assets/trainers/` — Trainer portrait PNGs (`ash`, `blue`, `cynthia`, `giovanni`, `gold`, `red`, `silver`, `zinnia`).
+  - `assets/arena/grand_sanctum_stage.jpg` — Pixel-art *Grand Sanctum Courtyard* 3/4 oblique fighting stage backdrop (`1280x768`).
+- **Autoloads (`scripts/autoload/`):**
+  - `GameData.gd` — Loads JSON data, caches textures, resolves PMD anims & `DEX_LORE_SCALE`.
+  - `SynthAudio.gd` — Procedural 16-bit retro synth SFX via `AudioStreamGenerator` (cast, glint, hit, counter, dodge, beam, spell-break, steps, countdown, KO).
+- **Stage & Camera (`scenes/arena/`, `scripts/arena/`, `scripts/visuals/`):**
+  - `scenes/arena/GrassySanctuary.tscn` & `scripts/arena/GrassySanctuary.gd` — *Grand Sanctum Courtyard* stage, `StaticBody2D` wall colliders, 1:1 aligned reflecting pools, runestones, 4 corner braziers, animated water ripples/embers/sunbeams/dust motes, footprints, and organic ground decals (water pools & scorch marks, max 12 merged).
+  - `scripts/visuals/BattleCamera.gd` — Look-ahead framing, zoom pulse, directional attack screenshake.
+  - `scripts/visuals/PMDAnimator.gd` — 8-dir PMD `Sprite2D` `region_rect` animator, Blastoise foot grounding (`foot_fracs`), Mega Charizard X hover, 2.5D perspective `depth_scale`, warm sunlit tint (`Color(1.02, 1.00, 0.96)`), directional ground shadow, Mega aura, cancel flash, `get_hitbox_info()`, `get_cast_origin()`.
+- **Combat & AI (`scripts/combat/`):**
+  - `FrameStateMachine.gd` — 60Hz Tekken FSM (`IDLE/STARTUP/ACTIVE/RECOVERY/DASH/HITSTUN`), 160ms input buffer, hit-confirm late-recovery cancel, Dash-Cancel, 0.42s post-Finisher recharge beat, micro-hitstop.
+  - `CombatResolver.gd` — Damage, type chart, `+25%` Counter-Hit, `2x` Counter Poise break, Shadow Step Perfect Dodge (`50%` Dash CD refund + `+25%` Counter-Cast), Primer-Detonator reactions (`VAPORIZE`, `MIND MELT`, `RESONANCE NOVA`), passives (`Blaze`, `Shell Poise`), Sea of Stars Spell-Break.
+  - `BossAI.gd` — Council Boss FSM (`COMBO -> TELEGRAPH -> VULNERABLE -> STAGGERED -> RESET`), 100%/65%/35% phase scaling + Phase-Transition Signature Surge, 22% HP stagger cap, Anti-Spam Reflect Barrier after 4+ Basics, Spell-Break channels, Boss Blastoise kit (`Surf Wave`, `Hydro Pump`, `Rapid Spin` vs Water-resistant foes, `Hydro Cannon`), and Trainer Command Popups.
+- **Entities & VFX (`scenes/entities/`, `scripts/entities/`, `scripts/vfx/`):**
+  - `scenes/entities/Fighter.tscn` & `scripts/entities/Fighter.gd` — Fighter controller with 2.5D depth scaling (`0.90x` north -> `1.08x` south), dynamic Y-sort (`z_index`), `0.82x` isometric Y movement ratio, Blastoise heavy tank inertia + Hydro Glide + physical `Rapid Spin` + `HYDRO SPIN!` flood synergy, in-world charge gathers & 3-frame release glints, `[H]` hitbox debug overlay.
+  - `scripts/entities/Projectile.gd` — 3-tone cel-shaded WoL projectiles + soft forward-cone homing.
+  - `scripts/entities/Beam.gd` — Tapered `Hydro Pump` & twin-stream `Hydro Cannon` + opposing-beam clash detection.
+  - `scripts/entities/WaterCone.gd` — Expanding 3-tone cel-shaded `Surf Wave` cone leaving `water_pool` decals.
+  - `scripts/vfx/BeamClash.gd` — Mouth/cannon-anchored Beam Clash tug-of-war.
+  - `scripts/vfx/PokeballIntro.gd` — Pokéball throw arc + materialize flash + `3-2-1-GO!` intro lock.
+- **Main Scene & UI (`scenes/Main.tscn`, `scripts/Main.gd`):**
+  - Setup Screen (4 casters + AI tier), Battle HUD (HP/Poise/Ult bars, Action Bar, Tekken Frame-Data Micro-HUD, Enemy/Player Trainer Callouts, `BREAK [K/SPC]` badge, floating popups), Pause Menu (`Esc`), Victory/KO Result Screen.
+
+---
+
+## 3. STAGE & 2.5D PERSPECTIVE TUNING CONSTANTS
+- **Playable Bounds (`GrassySanctuary.gd`):** `PLAY_MIN = Vector2(118, 214)`, `PLAY_MAX = Vector2(1162, 692)`
+- **Fighter Spawns (`Main.gd`):** Player `(380, 446)`, Boss `(900, 446)`
+- **Stage Landmarks (aligned 1:1 to `grand_sanctum_stage.jpg`):**
+  - Reflecting Pools: `(302, 304)` and `(972, 594)`
+  - Floor Runestones: `(272, 446)` and `(1006, 446)`
+  - Corner Braziers: `(166, 174)`, `(1112, 174)`, `(166, 586)`, `(1112, 586)`
+- **2.5D Isometric Sprite Alignment (`Fighter.gd` / `PMDAnimator.gd`):**
+  - `depth_scale`: interpolates `0.90x` at north wall (`y = 214`) -> `1.08x` at south wall (`y = 692`).
+  - Dynamic Y-sorting via `z_index` based on ground foot Y.
+  - Vertical movement speed ratio: `0.82x` along Y-axis for natural 3/4 oblique ground plane traversal.
+  - Warm sunlit sprite tint: `Color(1.02, 1.00, 0.96)` to harmonize PMD sprites with the Grand Sanctum lighting.
+
+---
+
+## 4. CHRONOLOGICAL CHANGE LOG
+- **[2026-12-25] Phase 1 & 2 — Foundation, Data Export & Stage/Sprite Pipeline:**
+  - Created `godot/` project targeting Godot 4.8 (`GL Compatibility`, `1280x768`, pixel-art nearest filter).
+  - Exported `fighters.json`, `type_chart.json`, and `pmd_manifest.json` (54 verified sprite refs across dex `0006`, `0009`, `0150`, `0386` including Deoxys formes & Mega Charizard X `mega_Fly-Anim.png`).
+  - Built `GameData.gd`, `SynthAudio.gd`, `GrassySanctuary.tscn/.gd`, `BattleCamera.gd`, and `PMDAnimator.gd`.
+- **[2026-12-25] Phase 3, 4 & 5 — Full Combat Port, Boss AI, VFX & UI (Godot 4.8 Verified):**
+  - Built `FrameStateMachine.gd`, `CombatResolver.gd`, `BossAI.gd`, `Fighter.tscn/.gd`, `Projectile.gd`, `Beam.gd`, `WaterCone.gd`, `BeamClash.gd`, `PokeballIntro.gd`, and `Main.tscn/.gd`.
+  - Fixed Godot 4.8 strict type-inference errors in `GrassySanctuary.gd`, `Beam.gd`, and `Main.gd`.
+  - Passed headless `--import --quit` and `--quit-after 60` with Exit 0, 0 warnings, 0 errors.
+- **[2026-12-25] Proper 2.5D Fighting Stage Upgrade (*Grand Sanctum Courtyard*):**
+  - Designed 3 stage mockups and selected **Option B: Grand Sanctum Courtyard** for pixel-art consistency with PMDCollab sprites.
+  - Added `assets/arena/grand_sanctum_stage.jpg`, re-aligned `GrassySanctuary.gd` walls (`118,214`..`1162,692`), reflecting pools, runestones, and 4 corner braziers with animated water ripples, flickering fire glow, embers, sunbeams, and dust motes.
+  - Upgraded `Fighter.gd` and `PMDAnimator.gd` with 2.5D `depth_scale` (`0.90x`–`1.08x`), dynamic Y-sorting, `0.82x` oblique Y movement, and sunlit color harmonization.
+  - Re-verified with headless `--import --quit` and `--quit-after 60` (Exit 0, 0 errors).
+- **[2026-12-25] Targeting, Beam Release Pose & Boss AI Angle-Wrap Fix:**
+  - `Fighter.gd`: Gated mouse aim behind an active in-battle `_mouse_aim_timer` (`2.5s` on intentional mouse move/click); keyboard-only play now auto-targets the rival's hitbox center (tracking through startup to release) instead of firing toward the parked mouse cursor. Added `"Attack"` animation transition on Standard/Signature beam release so casters no longer stay stuck in `"Charge"`.
+  - `BossAI.gd`: Fixed `State.TELEGRAPH` angle tracking from `lerpf` to `lerp_angle` (fixes `±PI` wrap spin when aiming left) and switched targeting to hitbox centers.
+  - `Main.gd`: Added subtle aiming reticle rendered only while mouse-aiming (turns gold inside the `±18°` soft-lock cone).
+  - Verified with Godot 4.8 headless `--quit-after 60` (Exit 0, 0 errors).
+- **[2026-12-25] Phase 6 — Pixel-Art Trainers & HTML-Style Selection Screen GUI:**
+  - Created `data/trainers.json` (all 8 pixel-art trainers: `red`, `blue`, `giovanni`, `zinnia`, `ash`, `gold`, `cynthia`, `silver`) and extended `GameData.gd` (`get_trainer`, `get_auto_rival_trainer`, `get_trainer_texture`, `get_fighter_portrait_texture`).
+  - Added sideline pixel-art Trainers on the west `(62, 446)` & east `(1218, 446)` Grand Sanctum balconies in `GrassySanctuary.gd` with idle breathing, grounded shadows, and reactive command hops.
+  - Built `scripts/ui/SetupScreen.gd` replacing the dropdown menu with a full `1280x768` HTML-style dark-slate card GUI: Header Banner + AI Tier pills + `START BATTLE ▶`, Your Team vs. Council Boss matchup cards with Trainer & PMD portraits (`Random` / `Rival Auto` / `Mirror` / `Shuffle`), 8-Card pixel-art Trainer grid + live Buff & Ace Synergy bar, and 4-Card Active Caster grid (Left-Click = Play, Right-Click/`SET BOSS` = Boss, gold `ACE SYNERGY` badge).
+  - Wired `44x44` Trainer portraits into `EnemyCallout`/`PlayerCallout` and `54x54` PMD Pokémon portraits into `PlayerBar`/`BossBar` in `Main.tscn` & `Main.gd`.
+  - Fixed `portrait_Normal.png` case-sensitivity in `pmd_manifest.json` for `0006`/`0009`. Verified with Godot 4.8 headless `--import --quit` + `--quit-after 60` (Exit 0, 0 warnings, 0 errors).
+- **[2026-12-25] Phase 7 — Playtest Polish Pass (Physics, Walls, Heavy Blastoise, Textured Pixel VFX, Puddles & Callouts):**
+  - Fixed knockback accumulation rocket bug in `Fighter.gd` & `BossAI.gd` (separated `move_vel` + bounded `knockback_vel`, capped at `155 px/s` / `65 px/s` heavy, brisk `1400/s` decay, tuned impulses `75–135`).
+  - Added foot-level `BodyCollider` (`CircleShape2D`, r=20) to `Fighter.tscn` + hard arena bounds clamp (`PLAY_MIN..PLAY_MAX`) so fighters can never clip through courtyard walls.
+  - Tuned Blastoise heavy tank weight (`speed: 132`, `accel: 4.8`, `decel: 7.2`, `0.35x` knockback, `1.25s` sprint ramp, `+32%` Hydro Glide on water) across both Player and BossAI.
+  - Built `scripts/vfx/VFXTextures.gd` + `shaders/energy_beam.gdshader` for nearest-neighbor pixel-art scrolling beams (`Beam.gd`), textured rotating projectiles + trails (`Projectile.gd`), upgraded foaming `WaterCone.gd`, 4-frame animated caustic puddles + reactive step ripples + cracked ember scorch marks (`GrassySanctuary.gd`).
+  - Enlarged `EnemyCallout` & `PlayerCallout` banners (`606x86`, `66x66` Trainer portraits, `21px` bold text, elemental glow border & pop-in `Tween`). Verified with Godot 4.8 headless `--import --quit` + `--quit-after 60` (Exit 0, 0 warnings, 0 errors).
+- **[2026-12-25] Phase 8A — Cast Animation Polish & Shadow Step Perfect Dodge Juice:**
+  - **Cast Animation Polish (`PMDAnimator.gd`, `Fighter.gd`, `GameData.gd`, `Main.gd`):** Added frame-synced cast playback mapping `STARTUP`/`ACTIVE`/`RECOVERY` directly to PMD `Charge`/`Attack` frame indices, spring-damped anticipation crouch & release snap/beam recoil impulses (`cast_squash`, `cast_offset`), rotating Wizard of Legend elemental ground cast runes (`start_cast_rune`) during Standard/Signature/Boss charges, and reactive HUD Pokémon portraits (`portrait_Angry` on casts/counter/telegraph, `portrait_Pain` on damage/stagger).
+  - **Shadow Step Perfect Dodge Juice (`Fighter.gd`, `BattleCamera.gd`, `Main.gd`, `SynthAudio.gd`):** Added `0.14s` real-time `0.25x` micro time-dilation + snappy `+0.055` zoom pulse + cyan/gold edge-vignette flash, exact pixel-art PMD sprite ghost afterimages (4 cyan/violet ghosts on Perfect Dodge + elemental dash trails), orbiting golden diamond sparks + `"COUNTER +25%"` tag during `counter_cast_timer`, and layered crystalline chime + bass-drop whoosh SFX.
+  - Verified with Godot 4.8 headless `--quit-after 60` (Exit 0, 0 warnings, 0 errors).
+
+---
+
+## 5. KNOWN GOTCHAS & RULES
+- **Godot 4.8 Strict Type Inference:** Never rely on `:=` with untyped array literals or loop variables (e.g., use `for side: float in [-1.0, 1.0]:` and `var fc: Color = ...`, not `var off := ...` from untyped `side`).
+- **`class_name` Cache:** After adding or renaming any script with `class_name`, always run `--import --quit` before `--quit-after 60` so `.godot/global_script_class_cache.cfg` updates.
+- **Workspace Rule (`GEMINI.md`):** Always plan first and wait for explicit user approval before editing root HTML5 game files (`index.html`, `styles.css`, `js/*`, `assets/*`) or committing/pushing to GitHub (`origin main`).
+
+---
+
+## 6. CURRENT STATUS & ROADMAP (PLANNED — PENDING APPROVAL)
+- **Current Status:** Phases 1–7 + **Phase 8A** complete and verified (Godot 4.8 headless `--quit-after 60`: Exit 0, 0 warnings, 0 errors). Ready for live `F5` playtest.
+- **Remaining Phase 8+ Pillars (Pending Approval):**
+  1. **Phase 8B — Bigger Arena (`1600x960` + Dynamic Camera):** Expand *Grand Sanctum Courtyard* by `+25%` (`+56%` playable floor area) with smooth `BattleCamera` midpoint tracking & dynamic zoom-out (`0.86x–1.0x`).
+  2. **Phase 8C — Alchemical Elemental Reactions:** Wire Fighter-on-Fighter reactions (`Vaporize`, `Mind Melt`, `Electro-Charge`, `Overload`, `Bloom`, `Wildfire`, `Frostbite`) + Arena Terrain Chemistry (`Fire + Pool -> Steam Burst`, `Electric + Pool -> Electrified Water`, `Runestone -> Arcane Conduit`).
+  3. **Phase 8D — Cinematic 100%-Meter Ultimates:** Super-freeze cut-in banner (Pokémon `portrait_Angry` + Trainer sprite), dimmed arena + brazier flare, and bespoke Mega Ultimate finishers per caster.
+  4. **Phase 8E — Roster Expansion (4 → 6 Casters):** Add **Pikachu (`0025`, Electric)** and **Sceptile (`0254`, Grass)** (or **Weavile `0461`, Ice**) — all full 8-dir PMDCollab sheets + portraits are already present on disk in `../assets/pmd/`.
+  5. **Bonus Add-Ons:** Wire Trainer Buffs & Ace Synergies into live combat stats, Tekken `WALL SPLAT!` corner bounces, and Sea of Stars multi-pip Spell-Break locks.

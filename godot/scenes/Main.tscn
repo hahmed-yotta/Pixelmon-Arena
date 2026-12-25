@@ -1,0 +1,374 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/Main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/arena/GrassySanctuary.tscn" id="2_arena"]
+[ext_resource type="Script" path="res://scripts/visuals/BattleCamera.gd" id="3_cam"]
+[ext_resource type="Script" path="res://scripts/ui/SetupScreen.gd" id="4_setup"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+bg_color = Color(0.06, 0.09, 0.14, 0.88)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.22, 0.74, 0.97, 0.8)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_boss_panel"]
+bg_color = Color(0.11, 0.06, 0.08, 0.88)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.96, 0.45, 0.22, 0.85)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp"]
+bg_color = Color(0.16, 0.82, 0.48, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_boss_hp"]
+bg_color = Color(0.94, 0.27, 0.27, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="GrassySanctuary" parent="." instance=ExtResource("2_arena")]
+
+[node name="BattleCamera" type="Camera2D" parent="."]
+script = ExtResource("3_cam")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+process_mode = 3
+
+[node name="SetupScreen" type="PanelContainer" parent="CanvasLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("4_setup")
+
+[node name="BattleHUD" type="Control" parent="CanvasLayer"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="PlayerBar" type="PanelContainer" parent="CanvasLayer/BattleHUD"]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 14.0
+offset_right = 436.0
+offset_bottom = 96.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="HBox" type="HBoxContainer" parent="CanvasLayer/BattleHUD/PlayerBar"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Portrait" type="TextureRect" parent="CanvasLayer/BattleHUD/PlayerBar/HBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(54, 54)
+layout_mode = 2
+size_flags_vertical = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/BattleHUD/PlayerBar/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="NameLabel" type="Label" parent="CanvasLayer/BattleHUD/PlayerBar/HBox/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Blastoise"
+
+[node name="HpBar" type="ProgressBar" parent="CanvasLayer/BattleHUD/PlayerBar/HBox/VBox"]
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+theme_override_styles/fill = SubResource("StyleBoxFlat_hp")
+value = 100.0
+show_percentage = false
+
+[node name="UltBar" type="ProgressBar" parent="CanvasLayer/BattleHUD/PlayerBar/HBox/VBox"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+value = 0.0
+show_percentage = false
+
+[node name="BossBar" type="PanelContainer" parent="CanvasLayer/BattleHUD"]
+layout_mode = 0
+offset_left = 816.0
+offset_top = 14.0
+offset_right = 1262.0
+offset_bottom = 96.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_boss_panel")
+
+[node name="HBox" type="HBoxContainer" parent="CanvasLayer/BattleHUD/BossBar"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/BattleHUD/BossBar/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="NameLabel" type="Label" parent="CanvasLayer/BattleHUD/BossBar/HBox/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "BOSS CHARIZARD"
+horizontal_alignment = 2
+
+[node name="HpBar" type="ProgressBar" parent="CanvasLayer/BattleHUD/BossBar/HBox/VBox"]
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+theme_override_styles/fill = SubResource("StyleBoxFlat_boss_hp")
+value = 100.0
+show_percentage = false
+
+[node name="PoiseBar" type="ProgressBar" parent="CanvasLayer/BattleHUD/BossBar/HBox/VBox"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+value = 100.0
+show_percentage = false
+
+[node name="Portrait" type="TextureRect" parent="CanvasLayer/BattleHUD/BossBar/HBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(54, 54)
+layout_mode = 2
+size_flags_vertical = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="EnemyCallout" type="PanelContainer" parent="CanvasLayer/BattleHUD"]
+visible = false
+layout_mode = 0
+offset_left = 656.0
+offset_top = 104.0
+offset_right = 1262.0
+offset_bottom = 190.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_boss_panel")
+
+[node name="Margin" type="MarginContainer" parent="CanvasLayer/BattleHUD/EnemyCallout"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 8
+
+[node name="HBox" type="HBoxContainer" parent="CanvasLayer/BattleHUD/EnemyCallout/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="CalloutLabel" type="Label" parent="CanvasLayer/BattleHUD/EnemyCallout/Margin/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 21
+text = "BLUE: \"Blastoise, use HYDRO PUMP!\""
+horizontal_alignment = 2
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="TrainerPortrait" type="TextureRect" parent="CanvasLayer/BattleHUD/EnemyCallout/Margin/HBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(66, 66)
+layout_mode = 2
+size_flags_vertical = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PlayerCallout" type="PanelContainer" parent="CanvasLayer/BattleHUD"]
+visible = false
+layout_mode = 0
+offset_left = 18.0
+offset_top = 104.0
+offset_right = 624.0
+offset_bottom = 190.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="CanvasLayer/BattleHUD/PlayerCallout"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 8
+
+[node name="HBox" type="HBoxContainer" parent="CanvasLayer/BattleHUD/PlayerCallout/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="TrainerPortrait" type="TextureRect" parent="CanvasLayer/BattleHUD/PlayerCallout/Margin/HBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(66, 66)
+layout_mode = 2
+size_flags_vertical = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CalloutLabel" type="Label" parent="CanvasLayer/BattleHUD/PlayerCallout/Margin/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 21
+text = "TRAINER: \"SHADOW STEP!\""
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="ActionBarPanel" type="PanelContainer" parent="CanvasLayer/BattleHUD"]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 670.0
+offset_right = 1262.0
+offset_bottom = 708.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="CanvasLayer/BattleHUD/ActionBarPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 6
+
+[node name="ActionBarLabel" type="Label" parent="CanvasLayer/BattleHUD/ActionBarPanel/Margin"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "[J] Basic | [K] Standard | [Shift] Dash | [Space] Signature"
+horizontal_alignment = 1
+
+[node name="FrameHudPanel" type="PanelContainer" parent="CanvasLayer/BattleHUD"]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 716.0
+offset_right = 760.0
+offset_bottom = 754.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="CanvasLayer/BattleHUD/FrameHudPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 6
+
+[node name="FrameHudLabel" type="Label" parent="CanvasLayer/BattleHUD/FrameHudPanel/Margin"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.88, 0.45, 1)
+theme_override_font_sizes/font_size = 14
+text = "PHASE: IDLE (0f)"
+
+[node name="CountdownLabel" type="Label" parent="CanvasLayer/BattleHUD"]
+visible = false
+layout_mode = 0
+offset_left = 440.0
+offset_top = 290.0
+offset_right = 840.0
+offset_bottom = 410.0
+theme_override_colors/font_color = Color(0.99, 0.92, 0.35, 1)
+theme_override_font_sizes/font_size = 84
+text = "3"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SpellBreakBadge" type="Label" parent="CanvasLayer/BattleHUD"]
+visible = false
+layout_mode = 0
+offset_right = 180.0
+offset_bottom = 28.0
+theme_override_colors/font_color = Color(0.99, 0.9, 0.25, 1)
+theme_override_font_sizes/font_size = 16
+text = "⚡ BREAK [K/SPC]"
+horizontal_alignment = 1
+
+[node name="PausePanel" type="PanelContainer" parent="CanvasLayer"]
+visible = false
+offset_left = 470.0
+offset_top = 230.0
+offset_right = 810.0
+offset_bottom = 480.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="CanvasLayer/PausePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/PausePanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="CanvasLayer/PausePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "PAUSED"
+horizontal_alignment = 1
+
+[node name="ResumeBtn" type="Button" parent="CanvasLayer/PausePanel/Margin/VBox"]
+layout_mode = 2
+text = "Resume"
+
+[node name="RestartBtn" type="Button" parent="CanvasLayer/PausePanel/Margin/VBox"]
+layout_mode = 2
+text = "Restart Battle"
+
+[node name="SetupBtn" type="Button" parent="CanvasLayer/PausePanel/Margin/VBox"]
+layout_mode = 2
+text = "Change Fighters"
+
+[node name="ResultPanel" type="PanelContainer" parent="CanvasLayer"]
+visible = false
+offset_left = 420.0
+offset_top = 220.0
+offset_right = 860.0
+offset_bottom = 470.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="CanvasLayer/ResultPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/ResultPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="ResultTitle" type="Label" parent="CanvasLayer/ResultPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 34
+text = "VICTORY!"
+horizontal_alignment = 1
+
+[node name="ResultSub" type="Label" parent="CanvasLayer/ResultPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Blastoise defeated Charizard"
+horizontal_alignment = 1
+
+[node name="RematchBtn" type="Button" parent="CanvasLayer/ResultPanel/Margin/VBox"]
+layout_mode = 2
+text = "Rematch"
+
+[node name="ChangeBtn" type="Button" parent="CanvasLayer/ResultPanel/Margin/VBox"]
+layout_mode = 2
+text = "Change Fighters"

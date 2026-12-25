@@ -142,3 +142,18 @@ Plan file: brain/.../hit_combo_plan.md. Implemented in js/combat.js, engine.js, 
 - **Hotfixes & Beam Clash Fix**:
   - Fixed `ReferenceError: isPlayer is not defined` in `js/combat.js` (`triggerPerfectDodge` & `applyDamage` Spell-Break) and added `NORMAL` to `TYPE_COLORS` / `TYPE_CHART` in `js/data.js` (fixing `TYPE_COLORS[moveType].hex` crash on Blastoise's Physical Rapid Spin).
   - Fixed **Beam Clash** (`js/main.js`, `js/combat.js`, `js/engine.js`, `js/renderer.js`): wired `mashBeamClash()` on `J`/`K`/`Space`/`Z`/`X` and `LMB`/`RMB`, added immediate opposing-beam clash check to `Hydro Pump`, scaled clash resistance by actual AI tier (`casual/rival/ace/champion`), and anchored clash beams to `getCastOrigin` (mouth/cannons).
+
+## 13. UPDATE 2026-12-25: GODOT 4.8 PORT & GRAND SANCTUM 2.5D STAGE (`godot/`)
+- **Detailed Godot Context Log:** See `godot/PROGRESS.txt` (load before making any Godot changes).
+- **Full Godot 4.8 (GDScript) Port (`godot/`):** Ported the curated 4-caster Boss Battle build (`charizard`, `blastoise`, `mewtwo`, `deoxys` + Mega/Deoxys formes; 54 verified PMD sprite refs) into a standalone Godot 4.8.stable project (`1280x768`, `GL Compatibility`, `TEXTURE_FILTER_NEAREST`), leaving all root HTML5/JS files untouched.
+  - Core systems ported: `GameData`, `SynthAudio` (procedural 16-bit WebAudio-style synth), `FrameStateMachine` (60Hz Tekken frames, input buffer, Dash-Cancel), `CombatResolver` (Counter-Hit, Shadow Step Perfect Dodge, Primer-Detonator reactions, Spell-Break), `BossAI` (Council Boss FSM, Anti-Spam Reflect Barrier, Phase-Transition Signature Surge, Boss Blastoise kit), `Fighter`, `Projectile`, `Beam`, `WaterCone`, `BeamClash`, `PokeballIntro`, `BattleCamera`, `PMDAnimator`, and `Main` HUD/menus.
+- **Proper 2.5D Fighting Stage (*Grand Sanctum Courtyard*):**
+  - Replaced flat procedural ground with pixel-art `assets/arena/grand_sanctum_stage.jpg` (`PLAY_MIN=(118,214)`..`PLAY_MAX=(1162,692)`), 1:1 aligned reflecting pools, runestones, 4 animated corner braziers, sunbeams, dust motes, footprints, and organic ground decals.
+  - Added 2.5D isometric sprite alignment (`depth_scale` `0.90x`–`1.08x`, dynamic Y-sorting `z_index`, `0.82x` vertical speed ratio, warm sunlit tint).
+- **Targeting & Pose Fixes + Phase 6 (Pixel-Art Trainers & HTML-Style Selection Screen):**
+  - Fixed parked-cursor aim hijack (`_mouse_aim_timer`), Boss AI `±PI` angle-wrap spin (`lerp_angle`), hitbox-center auto-target, and beam release `"Attack"` pose transition.
+  - Added `data/trainers.json` (8 pixel-art trainers), sideline balcony trainers with command hops, `SetupScreen.gd` dark-slate HTML-style selection GUI, and HUD/Callout portraits.
+- **Phase 7 (Playtest Polish Pass):**
+  - Fixed knockback velocity accumulation (separated `move_vel` + bounded `knockback_vel`), added `Fighter.tscn` foot `BodyCollider` + hard arena wall bounds, tuned Blastoise heavy tank inertia + `+32%` Hydro Glide, added pixel-art `VFXTextures.gd` + `energy_beam.gdshader` for textured beams/projectiles/puddles/scorch marks, and enlarged Trainer attack callouts (`606x86`, `21px` bold).
+- **Verification:** Passed Godot 4.8 headless `--import --quit` and `--quit-after 60` with Exit 0, zero warnings, zero errors. Next session roadmap (cast animation polish, `1600x960` arena, Perfect Dodge juice, cinematic Ultimates, alchemical reactions, and 4→6 roster expansion) drafted in `godot_port_plan.md` pending approval.
+

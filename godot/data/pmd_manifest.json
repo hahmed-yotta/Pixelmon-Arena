@@ -1,0 +1,547 @@
+﻿{
+    "base":  {
+                 "9":  {
+                           "dex":  9,
+                           "pad":  "0009",
+                           "variant":  "Altcolor",
+                           "shadowSize":  2,
+                           "anims":  {
+                                         "Idle":  {
+                                                      "file":  "res://assets/pmd/0009/Idle-Anim.png",
+                                                      "fw":  40,
+                                                      "fh":  40,
+                                                      "durations":  [
+                                                                        32,
+                                                                        12,
+                                                                        4,
+                                                                        4,
+                                                                        4,
+                                                                        4,
+                                                                        4,
+                                                                        8
+                                                                    ]
+                                                  },
+                                         "Walk":  {
+                                                      "file":  "res://assets/pmd/0009/Walk-Anim.png",
+                                                      "fw":  32,
+                                                      "fh":  40,
+                                                      "durations":  [
+                                                                        8,
+                                                                        14,
+                                                                        8,
+                                                                        14
+                                                                    ]
+                                                  },
+                                         "Attack":  {
+                                                        "file":  "res://assets/pmd/0009/Attack-Anim.png",
+                                                        "fw":  64,
+                                                        "fh":  72,
+                                                        "durations":  [
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          1,
+                                                                          1,
+                                                                          1,
+                                                                          2,
+                                                                          2,
+                                                                          4
+                                                                      ]
+                                                    },
+                                         "Hurt":  {
+                                                      "file":  "res://assets/pmd/0009/Hurt-Anim.png",
+                                                      "fw":  40,
+                                                      "fh":  40,
+                                                      "durations":  [
+                                                                        2,
+                                                                        8
+                                                                    ]
+                                                  },
+                                         "Charge":  {
+                                                        "file":  "res://assets/pmd/0009/Charge-Anim.png",
+                                                        "fw":  40,
+                                                        "fh":  40,
+                                                        "durations":  [
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2
+                                                                      ]
+                                                    }
+                                     },
+                           "portraits":  {
+                                             "normal":  "res://assets/pmd/0009/portrait_Normal.png",
+                                             "pain":  "res://assets/pmd/0009/portrait_Pain.png",
+                                             "angry":  "res://assets/pmd/0009/portrait_Angry.png"
+                                         }
+                       },
+                 "386":  {
+                             "dex":  386,
+                             "pad":  "0386",
+                             "slug":  "deoxys",
+                             "hasSpriteSheet":  true,
+                             "anims":  {
+                                           "Idle":  {
+                                                        "file":  "res://assets/pmd/0386/Idle-Anim.png",
+                                                        "fw":  32,
+                                                        "fh":  64,
+                                                        "durations":  [
+                                                                          12,
+                                                                          12,
+                                                                          12,
+                                                                          12,
+                                                                          12,
+                                                                          12,
+                                                                          12,
+                                                                          12
+                                                                      ]
+                                                    },
+                                           "Walk":  {
+                                                        "file":  "res://assets/pmd/0386/Walk-Anim.png",
+                                                        "fw":  40,
+                                                        "fh":  64,
+                                                        "durations":  [
+                                                                          8,
+                                                                          8,
+                                                                          8,
+                                                                          8,
+                                                                          8,
+                                                                          8,
+                                                                          8,
+                                                                          8
+                                                                      ]
+                                                    },
+                                           "Attack":  {
+                                                          "file":  "res://assets/pmd/0386/Attack-Anim.png",
+                                                          "fw":  72,
+                                                          "fh":  80,
+                                                          "durations":  [
+                                                                            2,
+                                                                            6,
+                                                                            1,
+                                                                            1,
+                                                                            1,
+                                                                            2,
+                                                                            2,
+                                                                            2,
+                                                                            2,
+                                                                            2
+                                                                        ]
+                                                      },
+                                           "Hurt":  {
+                                                        "file":  "res://assets/pmd/0386/Hurt-Anim.png",
+                                                        "fw":  40,
+                                                        "fh":  56,
+                                                        "durations":  [
+                                                                          2,
+                                                                          8
+                                                                      ]
+                                                    },
+                                           "Charge":  {
+                                                          "file":  "res://assets/pmd/0386/Charge-Anim.png",
+                                                          "fw":  40,
+                                                          "fh":  56,
+                                                          "durations":  [
+                                                                            2,
+                                                                            2,
+                                                                            2,
+                                                                            2,
+                                                                            2,
+                                                                            2,
+                                                                            2,
+                                                                            2,
+                                                                            2,
+                                                                            2
+                                                                        ]
+                                                      }
+                                       },
+                             "portraits":  {
+                                               "normal":  "res://assets/pmd/0386/portrait_normal.png",
+                                               "pain":  "res://assets/pmd/0386/portrait_pain.png",
+                                               "angry":  "res://assets/pmd/0386/portrait_angry.png"
+                                           },
+                             "pixelSprite":  null
+                         },
+                 "150":  {
+                             "dex":  150,
+                             "pad":  "0150",
+                             "variant":  "Base (complete sprite=2)",
+                             "shadowSize":  1,
+                             "anims":  {
+                                           "Idle":  {
+                                                        "file":  "res://assets/pmd/0150/Idle-Anim.png",
+                                                        "fw":  32,
+                                                        "fh":  64,
+                                                        "durations":  [
+                                                                          40,
+                                                                          2,
+                                                                          4,
+                                                                          6,
+                                                                          8,
+                                                                          6,
+                                                                          4,
+                                                                          2
+                                                                      ]
+                                                    },
+                                           "Walk":  {
+                                                        "file":  "res://assets/pmd/0150/Walk-Anim.png",
+                                                        "fw":  48,
+                                                        "fh":  56,
+                                                        "durations":  [
+                                                                          12,
+                                                                          6,
+                                                                          6,
+                                                                          12,
+                                                                          6,
+                                                                          6
+                                                                      ]
+                                                    },
+                                           "Attack":  {
+                                                          "file":  "res://assets/pmd/0150/Attack-Anim.png",
+                                                          "fw":  80,
+                                                          "fh":  88,
+                                                          "durations":  [
+                                                                            2,
+                                                                            3,
+                                                                            4,
+                                                                            1,
+                                                                            1,
+                                                                            1,
+                                                                            2,
+                                                                            2,
+                                                                            2,
+                                                                            2,
+                                                                            2
+                                                                        ]
+                                                      },
+                                           "Hurt":  {
+                                                        "file":  "res://assets/pmd/0150/Hurt-Anim.png",
+                                                        "fw":  48,
+                                                        "fh":  72,
+                                                        "durations":  [
+                                                                          2,
+                                                                          8
+                                                                      ]
+                                                    },
+                                           "Charge":  {
+                                                          "file":  "res://assets/pmd/0150/Charge-Anim.png",
+                                                          "fw":  32,
+                                                          "fh":  56,
+                                                          "durations":  [
+                                                                            2,
+                                                                            2,
+                                                                            2,
+                                                                            2,
+                                                                            2,
+                                                                            2,
+                                                                            2,
+                                                                            2,
+                                                                            2,
+                                                                            2
+                                                                        ]
+                                                      }
+                                       },
+                             "portraits":  {
+                                               "normal":  "res://assets/pmd/0150/portrait_normal.png",
+                                               "pain":  "res://assets/pmd/0150/portrait_pain.png",
+                                               "angry":  "res://assets/pmd/0150/portrait_angry.png"
+                                           }
+                         },
+                 "6":  {
+                           "dex":  6,
+                           "pad":  "0006",
+                           "variant":  "Alternate",
+                           "shadowSize":  2,
+                           "anims":  {
+                                         "Idle":  {
+                                                      "file":  "res://assets/pmd/0006/Idle-Anim.png",
+                                                      "fw":  56,
+                                                      "fh":  72,
+                                                      "durations":  [
+                                                                        12,
+                                                                        10,
+                                                                        12,
+                                                                        10,
+                                                                        12
+                                                                    ]
+                                                  },
+                                         "Walk":  {
+                                                      "file":  "res://assets/pmd/0006/Walk-Anim.png",
+                                                      "fw":  56,
+                                                      "fh":  72,
+                                                      "durations":  [
+                                                                        8,
+                                                                        6,
+                                                                        8,
+                                                                        6,
+                                                                        8
+                                                                    ]
+                                                  },
+                                         "Attack":  {
+                                                        "file":  "res://assets/pmd/0006/Attack-Anim.png",
+                                                        "fw":  72,
+                                                        "fh":  80,
+                                                        "durations":  [
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          1,
+                                                                          1,
+                                                                          1,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2
+                                                                      ]
+                                                    },
+                                         "Hurt":  {
+                                                      "file":  "res://assets/pmd/0006/Hurt-Anim.png",
+                                                      "fw":  56,
+                                                      "fh":  72,
+                                                      "durations":  [
+                                                                        2,
+                                                                        8
+                                                                    ]
+                                                  },
+                                         "Charge":  {
+                                                        "file":  "res://assets/pmd/0006/Charge-Anim.png",
+                                                        "fw":  56,
+                                                        "fh":  64,
+                                                        "durations":  [
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2
+                                                                      ]
+                                                    }
+                                     },
+                           "portraits":  {
+                                             "normal":  "res://assets/pmd/0006/portrait_Normal.png",
+                                             "pain":  "res://assets/pmd/0006/portrait_Pain.png",
+                                             "angry":  "res://assets/pmd/0006/portrait_Angry.png"
+                                         }
+                       }
+             },
+    "mega":  {
+                 "9":  {
+                           "dex":  9,
+                           "pad":  "0009",
+                           "name":  "Mega Blastoise",
+                           "hasSpriteSheet":  false,
+                           "anims":  {
+
+                                     },
+                           "portraits":  {
+                                             "normal":  "res://assets/pmd_mega/0009/portrait_normal.png",
+                                             "pain":  "res://assets/pmd_mega/0009/portrait_pain.png",
+                                             "angry":  "res://assets/pmd_mega/0009/portrait_angry.png"
+                                         },
+                           "fallbackSprite":  "res://assets/pmd_mega/0009/mega_pixel.png"
+                       },
+                 "386":  {
+                             "dex":  386,
+                             "pad":  "0386",
+                             "name":  "Deoxys-Attack",
+                             "hasSpriteSheet":  false,
+                             "anims":  {
+
+                                       },
+                             "portraits":  {
+                                               "normal":  "res://assets/pmd_mega/0386/mega_pixel.png"
+                                           },
+                             "fallbackSprite":  "res://assets/pmd_mega/0386/mega_pixel.png",
+                             "forme_defense":  "res://assets/pmd_mega/0386/deoxys_defense.png",
+                             "forme_speed":  "res://assets/pmd_mega/0386/deoxys_speed.png"
+                         },
+                 "150":  {
+                             "dex":  150,
+                             "pad":  "0150",
+                             "name":  "Mega Mewtwo Y",
+                             "hasSpriteSheet":  true,
+                             "anims":  {
+                                           "Idle":  {
+                                                        "file":  "res://assets/pmd_mega/0150/Idle-Anim.png",
+                                                        "fw":  48,
+                                                        "fh":  56,
+                                                        "durations":  [
+                                                                          20,
+                                                                          15,
+                                                                          12,
+                                                                          12,
+                                                                          12,
+                                                                          15,
+                                                                          12,
+                                                                          15
+                                                                      ]
+                                                    },
+                                           "Walk":  {
+                                                        "file":  "res://assets/pmd_mega/0150/Walk-Anim.png",
+                                                        "fw":  40,
+                                                        "fh":  56,
+                                                        "durations":  [
+                                                                          12,
+                                                                          8,
+                                                                          8,
+                                                                          12,
+                                                                          8,
+                                                                          8
+                                                                      ]
+                                                    },
+                                           "Attack":  {
+                                                          "file":  "res://assets/pmd_mega/0150/Attack-Anim.png",
+                                                          "fw":  80,
+                                                          "fh":  88,
+                                                          "durations":  [
+                                                                            2,
+                                                                            3,
+                                                                            4,
+                                                                            1,
+                                                                            1,
+                                                                            1,
+                                                                            2,
+                                                                            2,
+                                                                            2,
+                                                                            2,
+                                                                            2
+                                                                        ]
+                                                      },
+                                           "Hurt":  {
+                                                        "file":  "res://assets/pmd_mega/0150/Hurt-Anim.png",
+                                                        "fw":  48,
+                                                        "fh":  64,
+                                                        "durations":  [
+                                                                          2,
+                                                                          8
+                                                                      ]
+                                                    },
+                                           "Charge":  {
+                                                          "file":  "res://assets/pmd_mega/0150/Charge-Anim.png",
+                                                          "fw":  40,
+                                                          "fh":  56,
+                                                          "durations":  [
+                                                                            4,
+                                                                            4,
+                                                                            4,
+                                                                            4,
+                                                                            4,
+                                                                            4,
+                                                                            4,
+                                                                            4,
+                                                                            4,
+                                                                            4
+                                                                        ]
+                                                      }
+                                       },
+                             "portraits":  {
+                                               "normal":  "res://assets/pmd_mega/0150/portrait_normal.png",
+                                               "pain":  "res://assets/pmd_mega/0150/portrait_pain.png",
+                                               "angry":  "res://assets/pmd_mega/0150/portrait_angry.png"
+                                           }
+                         },
+                 "6":  {
+                           "dex":  6,
+                           "pad":  "0006",
+                           "name":  "Mega Charizard X",
+                           "hasSpriteSheet":  true,
+                           "anims":  {
+                                         "Idle":  {
+                                                      "file":  "res://assets/pmd_mega/0006/mega_Fly-Anim.png",
+                                                      "fw":  56,
+                                                      "fh":  72,
+                                                      "durations":  [
+                                                                        8,
+                                                                        8,
+                                                                        8,
+                                                                        8,
+                                                                        8
+                                                                    ]
+                                                  },
+                                         "Walk":  {
+                                                      "file":  "res://assets/pmd_mega/0006/mega_Fly-Anim.png",
+                                                      "fw":  56,
+                                                      "fh":  72,
+                                                      "durations":  [
+                                                                        6,
+                                                                        6,
+                                                                        6,
+                                                                        6,
+                                                                        6
+                                                                    ]
+                                                  },
+                                         "Attack":  {
+                                                        "file":  "res://assets/pmd_mega/0006/Attack-Anim.png",
+                                                        "fw":  88,
+                                                        "fh":  96,
+                                                        "durations":  [
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          4,
+                                                                          1,
+                                                                          1,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2
+                                                                      ]
+                                                    },
+                                         "Hurt":  {
+                                                      "file":  "res://assets/pmd_mega/0006/Hurt-Anim.png",
+                                                      "fw":  64,
+                                                      "fh":  64,
+                                                      "durations":  [
+                                                                        2,
+                                                                        8
+                                                                    ]
+                                                  },
+                                         "Charge":  {
+                                                        "file":  "res://assets/pmd_mega/0006/Charge-Anim.png",
+                                                        "fw":  48,
+                                                        "fh":  56,
+                                                        "durations":  [
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2,
+                                                                          2
+                                                                      ]
+                                                    }
+                                     },
+                           "portraits":  {
+                                             "normal":  "res://assets/pmd_mega/0006/portrait_normal.png",
+                                             "pain":  "res://assets/pmd_mega/0006/portrait_pain.png",
+                                             "angry":  "res://assets/pmd_mega/0006/portrait_angry.png"
+                                         }
+                       }
+             }
+}

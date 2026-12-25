@@ -1,0 +1,677 @@
+extends CharacterBody2D
+class_name Fighter
+
+## 4-Caster Fighter Controller (Charizard, Blastoise, Mewtwo, Deoxys)
+## Integrates PMDAnimator, Tekken 60fps FrameStateMachine, heavy tank inertia,
+## Sprint Momentum, Blastoise Hydro Glide + Rapid Spin + HYDRO SPIN!,
+## Shadow Step Perfect Dodge, Poise/Super-Armor, Reflect Barrier, Spell-Break,
+## and in-world mouth/cannon charge gathers + Tekken 3-frame release glints.
+
+signal move_fired(fighter: Fighter, move_key: String, origin: Vector2, angle: float)
+signal damaged(fighter: Fighter, amount: float, is_counter: bool)
+signal ko_triggered(fighter: Fighter)
+signal perfect_dodge_triggered(fighter: Fighter)
+signal spell_break_triggered(boss: Fighter, breaker: Fighter)
+signal hydro_spin_triggered(fighter: Fighter)
+signal rapid_spin_impact(attacker: Fighter, defender: Fighter, pos: Vector2)
+
+@export var fighter_id: String = "blastoise"
+@export var is_player: bool = true
+@export var is_mega: bool = false
+
+var arena: GrassySanctuary = null
+var rival: Fighter = null
+var camera: BattleCamera = null
+var show_hitboxes: bool = false
+var combat_locked: bool = false
+
+var animator: PMDAnimator
+var fsm: FrameStateMachine
+var hurtbox: Area2D
+var hurtbox_shape: CollisionShape2D
+
+# Core Stats & Resources
+var max_hp: float = 215.0
+var hp: float = 215.0
+var max_poise: float = 100.0
+var poise: float = 100.0
+var base_speed: float = 158.0
+var is_heavy: bool = false
+var is_flying: bool = false
+var face_angle: float = 0.0
+
+# Mobility & Passives
+var sprint_timer: float = 0.0
+var is_sprinting: bool = false
+var on_water: bool = false
+var footstep_cd: float = 0.0
+var move_vel: Vector2 = Vector2.ZERO
+var knockback_vel: Vector2 = Vector2.ZERO
+
+# Cooldowns & Gauges
+var dash_cd: float = 0.0
+var dash_max_cd: float = 1.55
+var dash_iframes: float = 0.0
+var dash_dir: Vector2 = Vector2.RIGHT
+var cd_basic: float = 0.0
+var cd_standard: float = 0.0
+var cd_signature: float = 0.0
+var ult_charge: float = 0.0
+var ult_grace_timer: float = 0.0
+var counter_cast_timer: float = 0.0
+
+# Blastoise Hydro Spin & Rapid Spin Ram
+var hydro_pump_window: float = 0.0
+var hydro_spin_cd: float = 0.0
+var _rapid_spin_hit_done: bool = false
+
+# Elemental Primer & Boss Flags
+var primed_element: String = ""
+var primed_timer: float = 0.0
+var is_boss_telegraphing: bool = false
+var is_boss_staggered: bool = false
+var is_spell_break_channeling: bool = false
+var reflect_barrier_timer: float = 0.0
+var consecutive_basic_hits: int = 0
+
+# In-world Mouth/Cannon Charge Gather & Tekken 3-frame Release Glint
+var charge_gather_timer: float = 0.0
+var charge_gather_max: float = 0.35
+var charge_gather_color: Color = Color("#38bdf8")
+var release_glint_timer: float = 0.0
+var _mouse_aim_timer: float = 0.0
+var portrait_mood: String = "normal"
+var portrait_mood_timer: float = 0.0
+
+var _afterimages: Array[Dictionary] = []
+
+func _ready() -> void:
+	z_index = 2
+	collision_layer = 2
+	collision_mask = 1
+
+	animator = PMDAnimator.new()
+	add_child(animator)
+
+	fsm = FrameStateMachine.new()
+	add_child(fsm)
+	fsm.cast_started.connect(_on_cast_started)
+	fsm.cast_fired.connect(_on_cast_fired)
+	fsm.cancel_flash_triggered.connect(func() -> void: animator.trigger_cancel_flash())
+
+	hurtbox = Area2D.new()
+	hurtbox.name = "Hurtbox"
+	hurtbox.collision_layer = 4 if is_player else 8
+	hurtbox.collision_mask = 0
+	hurtbox_shape = CollisionShape2D.new()
+	hurtbox_shape.shape = CircleShape2D.new()
+	hurtbox.add_child(hurtbox_shape)
+	add_child(hurtbox)
+
+	load_fighter(fighter_id, is_mega)
+
+func load_fighter(f_id: String, mega: bool = false) -> void:
+	fighter_id = f_id
+	is_mega = mega
+	var fd := GameData.get_fighter(f_id)
+	var mult := 2.45 if not is_player else 1.45
+	max_hp = roundf(float(fd.get("hp", 128)) * mult)
+	hp = max_hp
+	max_poise = 100.0
+	poise = max_poise
+	base_speed = float(fd.get("speed", 230))
+	is_heavy = bool(fd.get("is_heavy", false))
+	is_flying = bool(fd.get("is_flying", false))
+	dash_max_cd = float(fd.get("dash_cd", 1.45))
+	ult_charge = 0.0
+	cd_basic = 0.0
+	cd_standard = 0.0
+	cd_signature = 0.0
+	dash_cd = 0.0
+	primed_element = ""
+	primed_timer = 0.0
+	counter_cast_timer = 0.0
+	reflect_barrier_timer = 0.0
+	is_boss_telegraphing = false
+	is_boss_staggered = false
+	is_spell_break_channeling = false
+	consecutive_basic_hits = 0
+	_mouse_aim_timer = 0.0
+	portrait_mood = "normal"
+	portrait_mood_timer = 0.0
+	_afterimages.clear()
+	animator.setup(f_id, is_mega)
+	_sync_hurtbox()
+
+func get_portrait_mood() -> String:
+	if hp <= 0.0 or is_boss_staggered:
+		return "pain"
+	if portrait_mood_timer > 0.0:
+		return portrait_mood
+	if counter_cast_timer > 0.0 or is_boss_telegraphing:
+		return "angry"
+	return "normal"
+
+func _spawn_afterimage(world_pos: Vector2, life: float, tint: Color) -> void:
+	var snap := animator.get_sprite_snapshot()
+	if snap.is_empty():
+		return
+	_afterimages.append({
+		"pos": world_pos,
+		"tex": snap["tex"],
+		"region": snap["region"],
+		"scale": snap["scale"],
+		"offset": snap["offset"],
+		"tint": tint,
+		"life": life,
+		"max_life": maxf(0.05, life),
+	})
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_player or combat_locked or hp <= 0.0:
+		return
+	if event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if mm.relative.length_squared() >= 9.0:
+			_mouse_aim_timer = 2.5
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed:
+			_mouse_aim_timer = 2.5
+
+func is_mouse_aim_active() -> bool:
+	return _mouse_aim_timer > 0.0
+
+func toggle_mega() -> void:
+	is_mega = not is_mega
+	animator.setup(fighter_id, is_mega)
+	_sync_hurtbox()
+
+func _sync_hurtbox() -> void:
+	var hb := animator.get_hitbox_info()
+	hurtbox.position = hb["offset"]
+	var circle := hurtbox_shape.shape as CircleShape2D
+	if circle != null:
+		circle.radius = float(hb["r"])
+
+func add_ult_charge(amount: float) -> void:
+	if amount <= 0.0:
+		return
+	ult_charge = minf(100.0, ult_charge + amount)
+	ult_grace_timer = 1.45
+	if is_player and ult_charge >= 100.0 and not is_mega:
+		# Auto-Mega at 100% gauge!
+		is_mega = true
+		animator.setup(fighter_id, true)
+		animator.trigger_cancel_flash()
+		SynthAudio.play_spell_break()
+
+func trigger_perfect_dodge() -> void:
+	dash_cd *= 0.50
+	counter_cast_timer = 2.6
+	portrait_mood = "angry"
+	portrait_mood_timer = 0.65
+	animator.trigger_cancel_flash()
+	# Stamp 4 translucent cyan/violet pixel-art ghost afterimages along the Shadow Step path
+	var step_dir := dash_dir.normalized() if dash_dir.length_squared() > 0.01 else Vector2(cos(face_angle), sin(face_angle))
+	for i in range(4):
+		var g_col := Color("#38bdf8", 0.72) if (i % 2 == 0) else Color("#a78bfa", 0.66)
+		_spawn_afterimage(global_position - step_dir * (float(i) * 18.0), 0.38 - float(i) * 0.04, g_col)
+	SynthAudio.play_dodge(true)
+	perfect_dodge_triggered.emit(self)
+
+func trigger_spell_break(breaker: Fighter) -> void:
+	is_spell_break_channeling = false
+	is_boss_telegraphing = false
+	is_boss_staggered = true
+	charge_gather_timer = 0.0
+	poise = 0.0
+	portrait_mood = "pain"
+	portrait_mood_timer = 1.2
+	breaker.add_ult_charge(20.0)
+	SynthAudio.play_spell_break()
+	spell_break_triggered.emit(self, breaker)
+
+func apply_poise_damage(amount: float) -> bool:
+	if is_boss_staggered:
+		return false
+	poise = maxf(0.0, poise - amount)
+	if poise <= 0.0:
+		is_boss_staggered = true
+		is_boss_telegraphing = false
+		is_spell_break_channeling = false
+		charge_gather_timer = 0.0
+		return true
+	return false
+
+func take_damage(amount: float, kb: Vector2, is_counter: bool) -> void:
+	if hp <= 0.0:
+		return
+	hp = maxf(0.0, hp - amount)
+	var kb_mult := 0.35 if is_heavy else 1.0
+	var max_kb := 65.0 if is_heavy else 155.0
+	knockback_vel = (knockback_vel + kb * kb_mult).limit_length(max_kb)
+	portrait_mood = "pain"
+	portrait_mood_timer = 0.55
+	animator.trigger_hit_flash()
+	if is_player:
+		animator.set_anim("Hurt", true)
+	if camera != null:
+		camera.add_attack_shake(kb, 6.0 if is_counter else 3.2, 0.14)
+	damaged.emit(self, amount, is_counter)
+	if hp <= 0.0:
+		SynthAudio.play_ko()
+		ko_triggered.emit(self)
+
+func start_charge_gather(duration: float, color: Color) -> void:
+	charge_gather_timer = duration
+	charge_gather_max = maxf(0.05, duration)
+	charge_gather_color = color
+	animator.start_cast_rune(duration + 0.14, color)
+	SynthAudio.play_glint()
+
+func trigger_release_glint() -> void:
+	release_glint_timer = 3.0 * GameData.FRAME_SEC # Tekken 3-frame release glint!
+	SynthAudio.play_glint()
+
+func get_aim_angle() -> float:
+	var hb := animator.get_hitbox_info()
+	var my_center := global_position + Vector2(hb["offset"])
+	var has_rival := is_instance_valid(rival) and rival.hp > 0.0
+	var rival_ang := face_angle
+	if has_rival:
+		var rhb := rival.animator.get_hitbox_info()
+		var to_rival := (rival.global_position + Vector2(rhb["offset"])) - my_center
+		if to_rival.length_squared() > 1.0:
+			rival_ang = to_rival.angle()
+
+	if is_player and _mouse_aim_timer > 0.0:
+		var mouse_world := get_global_mouse_position()
+		var aim_vec := mouse_world - my_center
+		if aim_vec.length_squared() > 4.0:
+			var ang := aim_vec.angle()
+			if has_rival and absf(angle_difference(ang, rival_ang)) <= deg_to_rad(18.0):
+				return rival_ang
+			return ang
+
+	if has_rival:
+		return rival_ang
+	return face_angle
+
+func _physics_process(delta: float) -> void:
+	if hp <= 0.0:
+		queue_redraw()
+		return
+
+	# Tick timers
+	dash_cd = maxf(0.0, dash_cd - delta)
+	dash_iframes = maxf(0.0, dash_iframes - delta)
+	cd_basic = maxf(0.0, cd_basic - delta)
+	cd_standard = maxf(0.0, cd_standard - delta)
+	cd_signature = maxf(0.0, cd_signature - delta)
+	counter_cast_timer = maxf(0.0, counter_cast_timer - delta)
+	hydro_pump_window = maxf(0.0, hydro_pump_window - delta)
+	hydro_spin_cd = maxf(0.0, hydro_spin_cd - delta)
+	reflect_barrier_timer = maxf(0.0, reflect_barrier_timer - delta)
+	charge_gather_timer = maxf(0.0, charge_gather_timer - delta)
+	release_glint_timer = maxf(0.0, release_glint_timer - delta)
+	_mouse_aim_timer = maxf(0.0, _mouse_aim_timer - delta)
+	portrait_mood_timer = maxf(0.0, portrait_mood_timer - delta)
+
+	if primed_timer > 0.0:
+		primed_timer = maxf(0.0, primed_timer - delta)
+		if primed_timer <= 0.0:
+			primed_element = ""
+
+	# Signature Ult Charge grace & decay
+	if ult_charge > 0.0 and ult_charge < 100.0:
+		if ult_grace_timer > 0.0:
+			ult_grace_timer = maxf(0.0, ult_grace_timer - delta)
+		else:
+			ult_charge = maxf(0.0, ult_charge - 6.5 * delta)
+
+	# Tick afterimages
+	for i in range(_afterimages.size() - 1, -1, -1):
+		_afterimages[i]["life"] -= delta
+		if _afterimages[i]["life"] <= 0.0:
+			_afterimages.remove_at(i)
+
+	# Check Blastoise Hydro Glide on water
+	on_water = (fighter_id == "blastoise") and (arena != null) and arena.is_point_on_water(global_position)
+
+	if combat_locked:
+		move_vel = Vector2.ZERO
+		knockback_vel = Vector2.ZERO
+		velocity = Vector2.ZERO
+		animator.face_angle = face_angle
+		animator.is_moving = false
+		animator.set_anim("Idle")
+		queue_redraw()
+		return
+
+	# Tick Tekken 60fps FSM
+	var buffered := fsm.tick(delta)
+	if is_player:
+		_handle_player_actions(buffered)
+		_handle_player_movement(delta)
+		if fsm.phase == FrameStateMachine.Phase.STARTUP and _mouse_aim_timer <= 0.0 and is_instance_valid(rival) and rival.hp > 0.0:
+			face_angle = get_aim_angle()
+	else:
+		# Boss locomotion velocity (move_vel) is driven by BossAI; compose with bounded knockback_vel
+		velocity = move_vel + knockback_vel
+		knockback_vel = knockback_vel.move_toward(Vector2.ZERO, 1400.0 * delta)
+		move_and_slide()
+		_clamp_to_arena_bounds()
+
+	# Blastoise Physical Rapid Spin Dash-Ram collision check!
+	if fighter_id == "blastoise" and fsm.phase == FrameStateMachine.Phase.DASH and not _rapid_spin_hit_done and is_instance_valid(rival) and rival.hp > 0.0:
+		var my_hb := animator.get_hitbox_info()
+		var r_hb := rival.animator.get_hitbox_info()
+		var dist := (global_position + Vector2(my_hb["offset"])).distance_to(rival.global_position + Vector2(r_hb["offset"]))
+		if dist <= float(my_hb["r"]) + float(r_hb["r"]) + 8.0:
+			_rapid_spin_hit_done = true
+			rapid_spin_impact.emit(self, rival, rival.global_position)
+
+	# Sync 2.5D isometric perspective depth scale (0.90x at north wall -> 1.08x at south wall) & Y-sort!
+	var depth_t := clampf((global_position.y - GrassySanctuary.PLAY_MIN.y) / maxf(1.0, GrassySanctuary.PLAY_MAX.y - GrassySanctuary.PLAY_MIN.y), 0.0, 1.0)
+	animator.depth_scale = lerpf(0.90, 1.08, depth_t)
+	z_index = 2 + int(global_position.y * 0.05)
+
+	# Sync animator state & frame-synced cast phases
+	animator.face_angle = face_angle
+	animator.is_moving = velocity.length() > 14.0
+	animator.is_dashing = (fsm.phase == FrameStateMachine.Phase.DASH)
+	var phase_prog := clampf(1.0 - (fsm.state_timer / maxf(0.001, fsm.state_max_timer)), 0.0, 1.0)
+	if fsm.phase == FrameStateMachine.Phase.STARTUP:
+		var is_heavy_cast := (fsm.last_move_key == "standard" or fsm.last_move_key == "signature")
+		animator.set_cast_sync(true, phase_prog if is_heavy_cast else lerpf(0.0, 0.42, phase_prog))
+	elif fsm.phase == FrameStateMachine.Phase.ACTIVE:
+		animator.set_cast_sync(true, lerpf(0.42, 0.72, phase_prog))
+	elif fsm.phase == FrameStateMachine.Phase.RECOVERY:
+		animator.set_cast_sync(true, lerpf(0.72, 1.0, phase_prog))
+	else:
+		animator.set_cast_sync(false)
+		if fsm.phase == FrameStateMachine.Phase.IDLE and not is_boss_telegraphing:
+			animator.set_anim("Walk" if animator.is_moving else "Idle")
+		elif fsm.phase == FrameStateMachine.Phase.DASH:
+			animator.set_anim("Walk")
+
+	_sync_hurtbox()
+	queue_redraw()
+
+func _handle_player_actions(buffered: String) -> void:
+	if Input.is_action_just_pressed("dodge_dash") or buffered == "dash":
+		_try_dash()
+	elif Input.is_action_just_pressed("basic_attack") or buffered == "move1":
+		_try_basic()
+	elif Input.is_action_just_pressed("standard_attack") or buffered == "move2":
+		_try_standard()
+	elif Input.is_action_just_pressed("signature_attack") or buffered == "ult":
+		_try_signature()
+
+func _try_basic() -> void:
+	if not fsm.can_cast("move1"):
+		if fsm.phase == FrameStateMachine.Phase.RECOVERY and fsm.state_timer <= 0.18:
+			fsm.buffer_input("move1")
+		return
+	if cd_basic > 0.0:
+		if cd_basic <= 0.16:
+			fsm.buffer_input("move1")
+		return
+	var step := fsm.combo_step % 3 if fsm.combo_window > 0.0 else 0
+	var frame_key := "basic1" if step == 0 else ("basic2" if step == 1 else "basic3")
+	var ang := get_aim_angle()
+	face_angle = ang
+	fsm.begin_startup(frame_key, { "kind": "basic", "step": step, "angle": ang })
+
+func _try_standard() -> void:
+	if not fsm.can_cast("move2"):
+		if fsm.phase == FrameStateMachine.Phase.RECOVERY and fsm.state_timer <= 0.18:
+			fsm.buffer_input("move2")
+		return
+	if cd_standard > 0.0:
+		return
+	var ang := get_aim_angle()
+	face_angle = ang
+	var fd := GameData.get_fighter(fighter_id)
+	start_charge_gather(14.0 * GameData.FRAME_SEC, Color.html(str(fd.get("color", "#38bdf8"))))
+	fsm.begin_startup("standard", { "kind": "beam", "angle": ang })
+
+func _try_signature() -> void:
+	if not fsm.can_cast("ult"):
+		return
+	if cd_signature > 0.0 and ult_charge < 100.0:
+		return
+	var ang := get_aim_angle()
+	face_angle = ang
+	var is_charged := ult_charge >= 100.0
+	if is_charged:
+		ult_charge = 0.0
+		dash_iframes = 0.65
+	var fd := GameData.get_fighter(fighter_id)
+	start_charge_gather(12.0 * GameData.FRAME_SEC, Color.html(str(fd.get("color", "#38bdf8"))))
+	fsm.begin_startup("signature", { "kind": "ult", "angle": ang, "charged": is_charged })
+
+func _try_dash() -> void:
+	if dash_cd > 0.0:
+		return
+	var fd := GameData.get_fighter(fighter_id)
+	var dur := float(fd.get("dash_iframes", 0.25))
+	if not fsm.start_dash(dur):
+		return
+	var inp := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	dash_dir = inp.normalized() if inp.length_squared() > 0.01 else Vector2(cos(face_angle), sin(face_angle))
+	face_angle = dash_dir.angle()
+	dash_cd = dash_max_cd
+	dash_iframes = dur
+	sprint_timer = 0.0
+	is_sprinting = false
+	_rapid_spin_hit_done = false
+	SynthAudio.play_dodge(false)
+	var dash_col := Color.html(str(fd.get("color", "#38bdf8")))
+	_spawn_afterimage(global_position, 0.24, Color(dash_col.r, dash_col.g, dash_col.b, 0.55))
+
+	# Blastoise Hydro Pump + Rapid Spin -> HYDRO SPIN! arena flood synergy!
+	if fighter_id == "blastoise" and hydro_pump_window > 0.0 and hydro_spin_cd <= 0.0:
+		_trigger_hydro_spin()
+
+	if camera != null:
+		camera.add_attack_shake(dash_dir, 2.2, 0.08)
+
+func _trigger_hydro_spin() -> void:
+	hydro_spin_cd = 3.2
+	hydro_pump_window = 0.0
+	if arena != null:
+		arena.spawn_ground_decal(global_position, "water_pool", 52.0, 11.5)
+		for i in range(4):
+			var a := (float(i) / 4.0) * TAU + 0.4
+			var wp := Vector2(
+				clampf(global_position.x + cos(a) * 86.0, 74.0, GameData.WORLD_W - 74.0),
+				clampf(global_position.y + sin(a) * 68.0, 74.0, GameData.WORLD_H - 74.0)
+			)
+			arena.spawn_ground_decal(wp, "water_pool", 46.0, 11.5)
+	SynthAudio.play_beam()
+	hydro_spin_triggered.emit(self)
+
+func _clamp_to_arena_bounds() -> void:
+	var pad := 18.0
+	global_position.x = clampf(global_position.x, GrassySanctuary.PLAY_MIN.x + pad, GrassySanctuary.PLAY_MAX.x - pad)
+	global_position.y = clampf(global_position.y, GrassySanctuary.PLAY_MIN.y + pad, GrassySanctuary.PLAY_MAX.y - pad)
+
+func _handle_player_movement(delta: float) -> void:
+	if fsm.phase == FrameStateMachine.Phase.DASH:
+		var spd_ratio := maxf(0.82, base_speed / 235.0) if is_heavy else (base_speed / 235.0)
+		var dash_speed := 560.0 * spd_ratio
+		move_vel = Vector2(dash_dir.x, dash_dir.y * 0.85).normalized() * dash_speed
+		velocity = move_vel
+		knockback_vel = Vector2.ZERO
+		move_and_slide()
+		_clamp_to_arena_bounds()
+		if randf() < 0.45:
+			var fd_dash := GameData.get_fighter(fighter_id)
+			var d_col := Color.html(str(fd_dash.get("color", "#38bdf8")))
+			_spawn_afterimage(global_position, 0.20, Color(d_col.r, d_col.g, d_col.b, 0.48))
+		return
+
+	var inp := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var moving := inp.length_squared() > 0.01
+
+	if moving and fsm.phase == FrameStateMachine.Phase.IDLE:
+		sprint_timer += delta
+		var ramp := 1.25 if is_heavy else 0.65
+		is_sprinting = sprint_timer >= ramp
+	else:
+		sprint_timer = 0.0
+		is_sprinting = false
+
+	var spd_mult := fsm.get_move_speed_mult()
+	if is_sprinting:
+		spd_mult *= (1.10 if is_heavy else 1.20)
+	if on_water:
+		spd_mult *= 1.32 # Blastoise Hydro Glide!
+
+	var target_vel := Vector2(inp.x, inp.y * 0.82) * base_speed * spd_mult
+	var accel := 14.0 if on_water else ((4.8 if moving else 7.2) if is_heavy else 22.0)
+	move_vel = move_vel.lerp(target_vel, clampf(accel * delta, 0.0, 1.0))
+	velocity = move_vel + knockback_vel
+	knockback_vel = knockback_vel.move_toward(Vector2.ZERO, 1400.0 * delta)
+
+	if moving and fsm.phase == FrameStateMachine.Phase.IDLE:
+		face_angle = inp.angle()
+
+	move_and_slide()
+	_clamp_to_arena_bounds()
+
+	# Grounded footsteps, puddle ripples & Hydro Glide cyan wake
+	if moving and not is_flying and arena != null:
+		footstep_cd -= delta
+		if footstep_cd <= 0.0:
+			footstep_cd = 0.30 if is_heavy else 0.17
+			var step_col := Color("#38bdf8", 0.52) if on_water else Color(0.10, 0.30, 0.18, 0.32)
+			arena.spawn_footprint(global_position + Vector2(0, 5), step_col, 7.5 if is_heavy else 4.5)
+			if on_water:
+				arena.spawn_puddle_ripple(global_position + Vector2(0, 5))
+			SynthAudio.play_step(is_heavy)
+
+func _on_cast_started(move_key: String, _payload: Dictionary) -> void:
+	var anim_name := "Charge" if (move_key == "standard" or move_key == "signature") else "Attack"
+	animator.set_anim(anim_name, true)
+	portrait_mood = "angry"
+	portrait_mood_timer = 0.55
+	var dir := Vector2(cos(face_angle), sin(face_angle))
+	# Anticipation crouch / lean-back during startup
+	animator.apply_cast_impulse(Vector2(1.12, 0.88), -dir * 5.0)
+
+func _on_cast_fired(move_key: String, payload: Dictionary) -> void:
+	var fd := GameData.get_fighter(fighter_id)
+	portrait_mood = "angry"
+	portrait_mood_timer = 0.70 if move_key == "signature" else 0.45
+	if move_key.begins_with("basic"):
+		cd_basic = float(fd.get("move1", {}).get("cd", 0.34))
+		SynthAudio.play_cast(false)
+	elif move_key == "standard":
+		cd_standard = float(fd.get("move2", {}).get("cd", 5.0))
+		if fighter_id == "blastoise":
+			hydro_pump_window = 1.65 # Enables HYDRO SPIN! if followed by Rapid Spin
+		animator.set_anim("Attack", true)
+		trigger_release_glint()
+		SynthAudio.play_beam()
+	elif move_key == "signature":
+		cd_signature = float(fd.get("ult", {}).get("cd", 8.5))
+		animator.set_anim("Attack", true)
+		trigger_release_glint()
+		SynthAudio.play_beam()
+		if arena != null:
+			arena.flare_braziers(Color.html(str(fd.get("color", "#38bdf8"))), 2.8)
+
+	var ang := float(payload.get("angle", face_angle))
+	if is_player and _mouse_aim_timer <= 0.0 and is_instance_valid(rival) and rival.hp > 0.0:
+		ang = get_aim_angle()
+	face_angle = ang
+	var dir := Vector2(cos(ang), sin(ang))
+	if move_key == "signature":
+		animator.apply_cast_impulse(Vector2(0.84, 1.18), -dir * 14.0)
+	elif move_key == "standard":
+		animator.apply_cast_impulse(Vector2(0.88, 1.14), -dir * 9.5)
+	else:
+		animator.apply_cast_impulse(Vector2(1.14, 0.90), dir * 7.5)
+	var kind := str(payload.get("kind", "basic"))
+	var origin := animator.get_cast_origin(global_position, ang, kind)
+	if camera != null:
+		var shake := 5.5 if move_key == "signature" else (3.5 if move_key == "standard" else 1.8)
+		camera.add_attack_shake(dir, shake, 0.12)
+	move_fired.emit(self, move_key, origin, ang)
+
+func _draw() -> void:
+	# Pixel-art Ghost Afterimage Trails (dash & Shadow Step Perfect Dodge)
+	for ai in _afterimages:
+		var a := clampf(float(ai["life"]) / float(ai["max_life"]), 0.0, 1.0)
+		var local_pos := to_local(Vector2(ai["pos"]))
+		var tex: Texture2D = ai.get("tex", null)
+		if tex != null:
+			var reg: Rect2 = ai["region"]
+			var sc: Vector2 = ai["scale"]
+			var off: Vector2 = ai["offset"]
+			var tint: Color = ai["tint"]
+			var draw_size := reg.size * sc
+			var dest := Rect2(local_pos + off - draw_size * 0.5, draw_size)
+			draw_texture_rect_region(tex, dest, reg, Color(tint.r, tint.g, tint.b, tint.a * a))
+
+	# Hydro Glide cyan wake
+	if on_water and velocity.length() > 25.0:
+		draw_arc(Vector2(0, 5), 26.0, 0.0, TAU, 24, Color("#38bdf8", 0.65), 2.5)
+
+	# Counter-Cast gold aura + orbiting golden sparks + micro-indicator after Shadow Step Perfect Dodge
+	if counter_cast_timer > 0.0:
+		var t_now := Time.get_ticks_msec() * 0.005
+		var pulse := 1.0 + sin(t_now * 2.2) * 0.08
+		draw_arc(Vector2(0, 5), 32.0 * pulse, 0.0, TAU, 24, Color("#facc15", 0.85), 2.6)
+		draw_arc(Vector2(0, 5), 24.0 * pulse, 0.0, TAU, 20, Color("#fef08a", 0.45), 1.5)
+		for i in range(5):
+			var oa := t_now * 1.8 + (float(i) / 5.0) * TAU
+			var sp := Vector2(cos(oa) * 34.0, -24.0 + sin(oa) * 16.0)
+			var pts := PackedVector2Array([
+				sp + Vector2(0.0, -5.0), sp + Vector2(3.5, 0.0),
+				sp + Vector2(0.0, 5.0), sp + Vector2(-3.5, 0.0),
+			])
+			draw_colored_polygon(pts, Color("#fde047", 0.92))
+		var hb_cc := animator.get_hitbox_info()
+		var tag_pos := Vector2(0.0, float(hb_cc["foot_y"]) - float(hb_cc["vis_h"]) - 10.0)
+		var font := ThemeDB.fallback_font
+		draw_string(font, tag_pos + Vector2(-46.0, 1.0), "COUNTER +25%", HORIZONTAL_ALIGNMENT_CENTER, 92, 12, Color(0.0, 0.0, 0.0, 0.85))
+		draw_string(font, tag_pos + Vector2(-46.0, 0.0), "COUNTER +25%", HORIZONTAL_ALIGNMENT_CENTER, 92, 12, Color("#fde047", 0.98))
+
+	# Boss Anti-Spam Reflect Barrier hex shield
+	if reflect_barrier_timer > 0.0:
+		var hb := animator.get_hitbox_info()
+		draw_arc(Vector2(hb["offset"]), float(hb["r"]) + 10.0, 0.0, TAU, 6, Color("#38bdf8", 0.88), 3.5)
+		draw_circle(Vector2(hb["offset"]), float(hb["r"]) + 8.0, Color("#38bdf8", 0.16))
+
+	# Boss Staggered golden ring
+	if is_boss_staggered:
+		var hb := animator.get_hitbox_info()
+		draw_arc(Vector2(hb["offset"]), float(hb["r"]) + 12.0, 0.0, TAU, 24, Color("#facc15", 0.9), 3.0)
+
+	# In-world Mouth/Cannon Charge Gather & Tekken 3-Frame Release Glint
+	if charge_gather_timer > 0.0:
+		var prog := 1.0 - (charge_gather_timer / charge_gather_max)
+		var co := to_local(animator.get_cast_origin(global_position, face_angle, "beam"))
+		var r := lerpf(32.0, 8.0, prog)
+		draw_arc(co, r, 0.0, TAU, 20, charge_gather_color, 3.0)
+		draw_circle(co, 6.0 + prog * 7.0, Color(charge_gather_color.r, charge_gather_color.g, charge_gather_color.b, 0.65))
+	if release_glint_timer > 0.0:
+		var co := to_local(animator.get_cast_origin(global_position, face_angle, "beam"))
+		draw_line(co - Vector2(22, 0), co + Vector2(22, 0), Color.WHITE, 3.0)
+		draw_line(co - Vector2(0, 22), co + Vector2(0, 22), Color.WHITE, 3.0)
+		draw_circle(co, 10.0, Color("#fef08a", 0.9))
+
+	# Debug [H] Hitbox & Cast Origin Visualizer
+	if show_hitboxes:
+		var hb := animator.get_hitbox_info()
+		var off: Vector2 = hb["offset"]
+		var r: float = hb["r"]
+		draw_arc(off, r, 0.0, TAU, 28, Color("#4ade80", 0.9) if is_player else Color("#f87171", 0.9), 2.0)
+		draw_circle(Vector2(0, hb["foot_y"]), 4.0, Color("#facc15"))
+		var co := to_local(animator.get_cast_origin(global_position, face_angle, "basic"))
+		draw_circle(co, 5.0, Color("#38bdf8"))
+		draw_line(co, co + Vector2(cos(face_angle), sin(face_angle)) * 28.0, Color("#38bdf8"), 2.0)

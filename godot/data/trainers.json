@@ -1,0 +1,85 @@
+{
+  "order": ["red", "blue", "giovanni", "zinnia", "ash", "gold", "cynthia", "silver"],
+  "trainers": {
+    "red": {
+      "id": "red",
+      "name": "Red",
+      "title": "Mt. Silver Legend",
+      "sprite": "res://assets/trainers/red.png",
+      "color": "#ef4444",
+      "team_buff": "+12% Beam dmg & +20% Beam Clash power",
+      "aces": ["charizard"],
+      "ace_desc": "Charizard: Blaze & Mega Charizard X synergy"
+    },
+    "blue": {
+      "id": "blue",
+      "name": "Blue",
+      "title": "Kanto Tactician",
+      "sprite": "res://assets/trainers/blue.png",
+      "color": "#38bdf8",
+      "team_buff": "+20% Reaction dmg & -12% Standard CD",
+      "aces": ["blastoise"],
+      "ace_desc": "Blastoise: Shell Poise & Hydro Spin mastery"
+    },
+    "giovanni": {
+      "id": "giovanni",
+      "name": "Giovanni",
+      "title": "Rocket Boss",
+      "sprite": "res://assets/trainers/giovanni.png",
+      "color": "#e879f9",
+      "team_buff": "+15% Heavy dmg & knockback force",
+      "aces": ["mewtwo"],
+      "ace_desc": "Mewtwo: Psychic Parry & Mind Lance focus"
+    },
+    "zinnia": {
+      "id": "zinnia",
+      "name": "Zinnia",
+      "title": "Draconid Lorekeeper",
+      "sprite": "res://assets/trainers/zinnia.png",
+      "color": "#34d399",
+      "team_buff": "+15% Ult Charge gain & Forme Tempo",
+      "aces": ["deoxys"],
+      "ace_desc": "Deoxys: Cosmic Star & Forme-Shift synergy"
+    },
+    "ash": {
+      "id": "ash",
+      "name": "Ash",
+      "title": "World Monarch",
+      "sprite": "res://assets/trainers/ash.png",
+      "color": "#facc15",
+      "team_buff": "+15% Ult/Mega gain on 3-hit combos",
+      "aces": ["charizard"],
+      "ace_desc": "High-tempo combo & Shadow Step synergy"
+    },
+    "gold": {
+      "id": "gold",
+      "name": "Gold",
+      "title": "Johto Champion",
+      "sprite": "res://assets/trainers/gold.png",
+      "color": "#fbbf24",
+      "team_buff": "+10% Move Speed & faster Sprint ramp",
+      "aces": ["charizard", "blastoise"],
+      "ace_desc": "Agile kiting & Dash-Cancel fluidity"
+    },
+    "cynthia": {
+      "id": "cynthia",
+      "name": "Cynthia",
+      "title": "Sinnoh Champion",
+      "sprite": "res://assets/trainers/cynthia.png",
+      "color": "#a855f7",
+      "team_buff": "+15% Super-Effective & Counter-Hit dmg",
+      "aces": ["mewtwo"],
+      "ace_desc": "Precision punish & Poise-break focus"
+    },
+    "silver": {
+      "id": "silver",
+      "name": "Silver",
+      "title": "Johto Rival",
+      "sprite": "res://assets/trainers/silver.png",
+      "color": "#f43f5e",
+      "team_buff": "-15% Dash CD & ruthless pressure",
+      "aces": ["deoxys"],
+      "ace_desc": "Aggressive Dash-Cancel & Spell-Break focus"
+    }
+  }
+}
