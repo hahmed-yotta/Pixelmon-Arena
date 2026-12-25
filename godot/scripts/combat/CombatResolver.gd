@@ -12,13 +12,15 @@ static func apply_hit(
 	hit_kind: String = "basic", # "basic" | "standard" | "signature" | "dash"
 	poise_dmg: float = 4.0,
 	knockback_dir: Vector2 = Vector2.ZERO,
-	knockback_force: float = 120.0
+	knockback_force: float = 120.0,
+	is_melee: bool = false
 ) -> Dictionary:
 	var result := {
 		"hit": false,
 		"damage": 0.0,
 		"counter": false,
 		"perfect_dodge": false,
+		"boulder_blocked": false,
 		"spell_break": false,
 		"bounced": false,
 		"reaction": "",
@@ -33,6 +35,16 @@ static func apply_hit(
 	if defender.dash_iframes > 0.0:
 		result["perfect_dodge"] = true
 		defender.trigger_perfect_dodge()
+		return result
+
+	# 1b. Lucario Aura Sense passive (senses incoming attack & auto-counters!)
+	if hit_kind != "aura_counter" and defender.try_aura_sense_counter(attacker):
+		result["aura_sense"] = true
+		return result
+
+	# 1c. Mewtwo Telekinetic Psychic Boulders shield (each orbiting boulder eats 1 incoming attack!)
+	if is_instance_valid(defender.active_psychic_boulders) and defender.active_psychic_boulders.try_absorb_attack(attacker.global_position):
+		result["boulder_blocked"] = true
 		return result
 
 	# 2. Sea of Stars Multi-Pip Spell-Break check on Boss Signature Channel
@@ -56,6 +68,9 @@ static func apply_hit(
 	if defender.is_mega and def_data.has("mega"):
 		def_type = str(def_data["mega"].get("type", def_type))
 	var type_mult := GameData.get_type_mult(move_type, def_type)
+	# Rayquaza Delta Stream passive: softens 2.0x super-effective hits to 1.5x
+	if defender.fighter_id == "rayquaza" and type_mult > 1.0:
+		type_mult = 1.5
 	result["type_mult"] = type_mult
 
 	# 4. Counter-Hit (+25% dmg & 2x poise break on startup/whiff/boss-telegraph)
@@ -63,13 +78,20 @@ static func apply_hit(
 	if is_counter:
 		result["counter"] = true
 
-	# 5. Archetype Passives, Counter-Cast & Live Trainer Buffs + Ace Synergy
-	var dmg := base_damage * type_mult
+	# 5. Canonical Gen 9 Stat Split (ATK vs DEF for melee, SPA vs SPD for ranged), Passives & Trainer Buffs
+	var atk_stats := GameData.get_effective_stats(attacker.fighter_id, attacker.is_mega)
+	var def_stats := GameData.get_effective_stats(defender.fighter_id, defender.is_mega)
+	var off_val := float(atk_stats["atk"]) if is_melee else float(atk_stats["spa"])
+	var def_val := float(def_stats["def"]) if is_melee else float(def_stats["spd"])
+	var stat_mult := clampf(pow(off_val / maxf(35.0, def_val), 0.55), 0.65, 1.55)
+	var dmg := base_damage * type_mult * stat_mult * float(atk_stats.get("balance_dmg_mult", 1.0))
 	if is_counter:
 		dmg *= 1.25
 	if attacker.counter_cast_timer > 0.0:
 		dmg *= 1.25
 		attacker.counter_cast_timer = 0.0
+	if attacker.is_mega:
+		dmg *= 1.12
 	if attacker.has_ace_synergy:
 		dmg *= 1.08
 	if attacker.trainer_id == "red" and (hit_kind == "standard" or hit_kind == "signature"):
@@ -81,8 +103,27 @@ static func apply_hit(
 		dmg *= 1.15
 	if attacker.fighter_id == "charizard" and attacker.hp <= attacker.max_hp * 0.40 and move_type == "FIRE":
 		dmg *= 1.22 # Blaze passive
+	elif attacker.fighter_id == "infernape" and attacker.hp <= attacker.max_hp * 0.40:
+		dmg *= 1.20 # Blaze + Iron Fist passive
+	elif attacker.fighter_id == "gengar" and (defender.primed_timer > 0.0 or defender.frost_slow_timer > 0.0 or defender.electro_charge_ticks > 0):
+		dmg *= 1.22 # Hex passive (+22% vs primed/statused target)
+	elif attacker.fighter_id == "scizor" and hit_kind == "basic" and attacker.fsm.last_move_key != "basic3":
+		dmg *= 1.15 # Technician passive (+15% on Basic 1 & 2)
+
 	if defender.fighter_id == "blastoise" and defender.fsm.phase == FrameStateMachine.Phase.DASH:
 		dmg *= 0.65 # Shell Poise armor during Rapid Spin
+	elif defender.fighter_id == "tyranitar" and defender.fsm.phase == FrameStateMachine.Phase.DASH:
+		dmg *= 0.70 # Sand Rush dash armor
+	if defender.sand_veil_timer > 0.0:
+		dmg *= 0.85 # Tyranitar Sand Stream veil (-15% dmg taken)
+	if attacker.fighter_id == "tyranitar" and (hit_kind != "basic" or attacker.fsm.last_move_key == "basic3"):
+		attacker.sand_veil_timer = 2.0
+
+	# Garchomp Rough Skin passive: close-range attackers (< 165px) take 6 recoil chip
+	if defender.fighter_id == "garchomp" and attacker.global_position.distance_to(defender.global_position) <= 165.0 and attacker.hp > 1.0:
+		attacker.hp = maxf(1.0, attacker.hp - 6.0)
+		if not attacker.is_player:
+			attacker.apply_poise_damage(4.0)
 
 	# Boss Super Armor chip during normal telegraphs or Vulnerable/Staggered punish
 	if not defender.is_player:
@@ -126,7 +167,23 @@ static func apply_hit(
 						defender.arena.spawn_wildfire_ring(defender.global_position, attacker, defender)
 				"FROSTBITE":
 					dmg *= 1.15
-					defender.frost_slow_timer = 1.25
+					if defender.fighter_id != "metagross":
+						defender.frost_slow_timer = 1.25
+				"ECLIPSE RIFT":
+					dmg *= 1.22
+					if is_instance_valid(attacker):
+						var pull_d := (attacker.global_position - defender.global_position).normalized()
+						defender.knockback_vel += pull_d * 95.0
+				"MOLTEN SHRAPNEL":
+					dmg *= 1.20
+					poise_dmg *= 1.60
+				"IGNITE SPORE":
+					dmg *= 1.20
+					if defender.arena != null:
+						defender.arena.spawn_wildfire_ring(defender.global_position, attacker, defender)
+				"DRACO RESONANCE":
+					dmg *= 1.22
+					attacker.add_ult_charge(10.0)
 				_:
 					dmg *= 1.22
 
@@ -183,5 +240,13 @@ static func _resolve_elemental_reaction(defender: Fighter, incoming_type: String
 			return "WILDFIRE"
 		"ICE+WATER":
 			return "FROSTBITE"
+		"GHOST+PSYCHIC", "DARK+GHOST":
+			return "ECLIPSE RIFT"
+		"FIRE+ROCK", "FIRE+STEEL":
+			return "MOLTEN SHRAPNEL"
+		"BUG+FIRE":
+			return "IGNITE SPORE"
+		"DRAGON+ICE", "DRAGON+ELECTRIC":
+			return "DRACO RESONANCE"
 		_:
 			return "RESONANCE NOVA"

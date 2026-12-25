@@ -19,6 +19,8 @@ var selected_rival_trainer: String = "auto" # "auto" or a trainer id
 var _tier_buttons: Dictionary = {}
 var _trainer_cards: Dictionary = {}
 var _fighter_cards: Dictionary = {}
+var _type_filter_buttons: Dictionary = {}
+var selected_type_filter: String = "ALL"
 
 # Dynamic summary widgets
 var _p_trainer_tex: TextureRect
@@ -29,6 +31,8 @@ var _b_mon_tex: TextureRect
 var _b_summary_lbl: Label
 var _b_trainer_btn: Button
 var _trainer_buff_lbl: Label
+var _res_opt: OptionButton
+var _mode_btn: Button
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -63,55 +67,91 @@ func _style_button(btn: Button, bg: Color, border: Color, text_col: Color = Colo
 	btn.add_theme_color_override("font_pressed_color", text_col)
 
 func _build_ui() -> void:
+	clip_contents = true
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 24)
-	margin.add_theme_constant_override("margin_top", 16)
-	margin.add_theme_constant_override("margin_right", 24)
-	margin.add_theme_constant_override("margin_bottom", 16)
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_top", 6)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_bottom", 6)
 	add_child(margin)
 
 	var root_vbox := VBoxContainer.new()
-	root_vbox.add_theme_constant_override("separation", 12)
+	root_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_vbox.add_theme_constant_override("separation", 6)
 	margin.add_child(root_vbox)
 
 	# ==================== 1. TOP HEADER BANNER ====================
 	var header_panel := PanelContainer.new()
-	header_panel.add_theme_stylebox_override("panel", _make_box(Color("#0f172a"), Color("#1e293b"), 2, 14))
+	header_panel.add_theme_stylebox_override("panel", _make_box(Color("#0f172a"), Color("#1e293b"), 2, 12))
 	root_vbox.add_child(header_panel)
 
 	var h_pad := MarginContainer.new()
-	h_pad.add_theme_constant_override("margin_left", 18)
-	h_pad.add_theme_constant_override("margin_top", 12)
-	h_pad.add_theme_constant_override("margin_right", 18)
-	h_pad.add_theme_constant_override("margin_bottom", 12)
+	h_pad.add_theme_constant_override("margin_left", 12)
+	h_pad.add_theme_constant_override("margin_top", 6)
+	h_pad.add_theme_constant_override("margin_right", 12)
+	h_pad.add_theme_constant_override("margin_bottom", 6)
 	header_panel.add_child(h_pad)
 
 	var h_row := HBoxContainer.new()
-	h_row.add_theme_constant_override("separation", 14)
+	h_row.add_theme_constant_override("separation", 10)
 	h_pad.add_child(h_row)
 
 	var title_box := VBoxContainer.new()
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_box.add_theme_constant_override("separation", 3)
+	title_box.add_theme_constant_override("separation", 2)
 	h_row.add_child(title_box)
 
 	var badge_lbl := Label.new()
-	badge_lbl.text = "COUNCIL BOSS DUELS  •  ELEMENTAL ARCANA  •  DODGE I-FRAMES"
-	badge_lbl.add_theme_font_size_override("font_size", 11)
+	badge_lbl.text = "COUNCIL BOSS DUELS  •  ELEMENTAL ARCANA  •  MEGA FORMS"
+	badge_lbl.clip_text = true
+	badge_lbl.add_theme_font_size_override("font_size", 10)
 	badge_lbl.add_theme_color_override("font_color", Color("#fbbf24"))
 	title_box.add_child(badge_lbl)
 
 	var main_title := Label.new()
-	main_title.text = "POKÉ-ARENA: PIXEL CLASH — GRAND SANCTUM"
-	main_title.add_theme_font_size_override("font_size", 22)
+	main_title.text = "POKÉ-ARENA: PIXEL CLASH"
+	main_title.clip_text = true
+	main_title.add_theme_font_size_override("font_size", 19)
 	main_title.add_theme_color_override("font_color", Color.WHITE)
 	title_box.add_child(main_title)
 
 	var sub_lbl := Label.new()
-	sub_lbl.text = "Read boss telegraphs, time your i-frame dash, break Signature channels, and unleash elemental combos."
-	sub_lbl.add_theme_font_size_override("font_size", 12)
+	sub_lbl.text = "Time Shadow Steps, trigger alchemical reactions, and unleash 100% Ultimates."
+	sub_lbl.clip_text = true
+	sub_lbl.add_theme_font_size_override("font_size", 11)
 	sub_lbl.add_theme_color_override("font_color", Color("#94a3b8"))
 	title_box.add_child(sub_lbl)
+
+	# Resolution & Display Mode Controls (720p / 900p / 1080p / 1440p + Windowed / Borderless / Fullscreen)
+	var disp_box := HBoxContainer.new()
+	disp_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	disp_box.add_theme_constant_override("separation", 6)
+	h_row.add_child(disp_box)
+
+	_res_opt = OptionButton.new()
+	_res_opt.custom_minimum_size = Vector2(142, 34)
+	_res_opt.add_theme_font_size_override("font_size", 11)
+	for lbl: String in GameData.RESOLUTION_LABELS:
+		_res_opt.add_item(lbl)
+	_res_opt.selected = GameData.display_res_idx
+	_res_opt.item_selected.connect(func(idx: int) -> void:
+		GameData.apply_display_settings(idx, GameData.display_mode_idx, true)
+	)
+	disp_box.add_child(_res_opt)
+
+	_mode_btn = Button.new()
+	_mode_btn.custom_minimum_size = Vector2(90, 34)
+	_mode_btn.add_theme_font_size_override("font_size", 11)
+	_style_button(_mode_btn, Color("#1e293b"), Color("#475569"), Color("#e2e8f0"), 7)
+	_mode_btn.pressed.connect(func() -> void:
+		var nxt := (GameData.display_mode_idx + 1) % GameData.DISPLAY_MODE_LABELS.size()
+		GameData.apply_display_settings(GameData.display_res_idx, nxt, true)
+		_refresh_ui()
+	)
+	disp_box.add_child(_mode_btn)
 
 	# AI Tier Pill Bar
 	var tier_panel := PanelContainer.new()
@@ -167,19 +207,19 @@ func _build_ui() -> void:
 	match_row.add_child(p_card)
 
 	var p_pad := MarginContainer.new()
-	p_pad.add_theme_constant_override("margin_left", 14)
-	p_pad.add_theme_constant_override("margin_top", 10)
-	p_pad.add_theme_constant_override("margin_right", 14)
-	p_pad.add_theme_constant_override("margin_bottom", 10)
+	p_pad.add_theme_constant_override("margin_left", 10)
+	p_pad.add_theme_constant_override("margin_top", 6)
+	p_pad.add_theme_constant_override("margin_right", 10)
+	p_pad.add_theme_constant_override("margin_bottom", 6)
 	p_card.add_child(p_pad)
 
 	var p_hbox := HBoxContainer.new()
-	p_hbox.add_theme_constant_override("separation", 12)
+	p_hbox.add_theme_constant_override("separation", 10)
 	p_pad.add_child(p_hbox)
 
-	_p_trainer_tex = _make_pixel_portrait(54)
+	_p_trainer_tex = _make_pixel_portrait(40)
 	p_hbox.add_child(_p_trainer_tex)
-	_p_mon_tex = _make_pixel_portrait(54)
+	_p_mon_tex = _make_pixel_portrait(40)
 	p_hbox.add_child(_p_mon_tex)
 
 	var p_info := VBoxContainer.new()
@@ -219,19 +259,19 @@ func _build_ui() -> void:
 	match_row.add_child(b_card)
 
 	var b_pad := MarginContainer.new()
-	b_pad.add_theme_constant_override("margin_left", 14)
-	b_pad.add_theme_constant_override("margin_top", 10)
-	b_pad.add_theme_constant_override("margin_right", 14)
-	b_pad.add_theme_constant_override("margin_bottom", 10)
+	b_pad.add_theme_constant_override("margin_left", 10)
+	b_pad.add_theme_constant_override("margin_top", 6)
+	b_pad.add_theme_constant_override("margin_right", 10)
+	b_pad.add_theme_constant_override("margin_bottom", 6)
 	b_card.add_child(b_pad)
 
 	var b_hbox := HBoxContainer.new()
-	b_hbox.add_theme_constant_override("separation", 12)
+	b_hbox.add_theme_constant_override("separation", 10)
 	b_pad.add_child(b_hbox)
 
-	_b_trainer_tex = _make_pixel_portrait(54)
+	_b_trainer_tex = _make_pixel_portrait(40)
 	b_hbox.add_child(_b_trainer_tex)
-	_b_mon_tex = _make_pixel_portrait(54)
+	_b_mon_tex = _make_pixel_portrait(40)
 	b_hbox.add_child(_b_mon_tex)
 
 	var b_info := VBoxContainer.new()
@@ -289,14 +329,14 @@ func _build_ui() -> void:
 	root_vbox.add_child(tr_panel)
 
 	var tr_pad := MarginContainer.new()
-	tr_pad.add_theme_constant_override("margin_left", 14)
-	tr_pad.add_theme_constant_override("margin_top", 10)
-	tr_pad.add_theme_constant_override("margin_right", 14)
-	tr_pad.add_theme_constant_override("margin_bottom", 12)
+	tr_pad.add_theme_constant_override("margin_left", 10)
+	tr_pad.add_theme_constant_override("margin_top", 6)
+	tr_pad.add_theme_constant_override("margin_right", 10)
+	tr_pad.add_theme_constant_override("margin_bottom", 6)
 	tr_panel.add_child(tr_pad)
 
 	var tr_vbox := VBoxContainer.new()
-	tr_vbox.add_theme_constant_override("separation", 8)
+	tr_vbox.add_theme_constant_override("separation", 4)
 	tr_pad.add_child(tr_vbox)
 
 	var tr_head := HBoxContainer.new()
@@ -325,16 +365,44 @@ func _build_ui() -> void:
 		tr_grid.add_child(card)
 		_trainer_cards[tid] = card
 
-	# ==================== 4. ACTIVE CASTER ROSTER GRID (6 COMPACT CARDS) ====================
-	var roster_hbox := HBoxContainer.new()
-	roster_hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	roster_hbox.add_theme_constant_override("separation", 8)
-	root_vbox.add_child(roster_hbox)
+	# ==================== 4. TYPE FILTER PILL BAR + SCROLLABLE 3-COL ROSTER GRID ====================
+	var filter_row := HBoxContainer.new()
+	filter_row.add_theme_constant_override("separation", 4)
+	root_vbox.add_child(filter_row)
+
+	var filter_types: Array[String] = ["ALL", "FIRE", "WATER", "GRASS", "ELECTRIC", "PSYCHIC", "ICE", "FIGHTING", "GHOST", "DRAGON", "ROCK", "STEEL", "BUG"]
+	for ft: String in filter_types:
+		var fb := Button.new()
+		fb.text = ft
+		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fb.custom_minimum_size = Vector2(0, 22)
+		fb.add_theme_font_size_override("font_size", 10)
+		fb.pressed.connect(func() -> void:
+			selected_type_filter = ft
+			_refresh_ui()
+		)
+		filter_row.add_child(fb)
+		_type_filter_buttons[ft] = fb
+
+	var roster_scroll := ScrollContainer.new()
+	roster_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	roster_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	roster_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	roster_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	root_vbox.add_child(roster_scroll)
+
+	var roster_grid := GridContainer.new()
+	roster_grid.columns = 3
+	roster_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	roster_grid.add_theme_constant_override("h_separation", 10)
+	roster_grid.add_theme_constant_override("v_separation", 8)
+	roster_scroll.add_child(roster_grid)
 
 	for fid: String in GameData.active_roster_ids:
 		var fd := GameData.get_fighter(fid)
 		var card := _build_fighter_card(fid, fd)
-		roster_hbox.add_child(card)
+		card.custom_minimum_size = Vector2(0, 102)
+		roster_grid.add_child(card)
 		_fighter_cards[fid] = card
 
 	# ==================== 5. FOOTER STAGE & CONTROLS BAR ====================
@@ -380,18 +448,18 @@ func _build_trainer_card(tid: String, tr_data: Dictionary) -> PanelContainer:
 	panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	var pad := MarginContainer.new()
-	pad.add_theme_constant_override("margin_left", 6)
-	pad.add_theme_constant_override("margin_top", 8)
-	pad.add_theme_constant_override("margin_right", 6)
-	pad.add_theme_constant_override("margin_bottom", 8)
+	pad.add_theme_constant_override("margin_left", 4)
+	pad.add_theme_constant_override("margin_top", 4)
+	pad.add_theme_constant_override("margin_right", 4)
+	pad.add_theme_constant_override("margin_bottom", 4)
 	panel.add_child(pad)
 
 	var vb := VBoxContainer.new()
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.add_theme_constant_override("separation", 4)
+	vb.add_theme_constant_override("separation", 2)
 	pad.add_child(vb)
 
-	var pic := _make_pixel_portrait(60)
+	var pic := _make_pixel_portrait(32)
 	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	pic.texture = GameData.get_trainer_texture(tid)
 	vb.add_child(pic)
@@ -399,14 +467,14 @@ func _build_trainer_card(tid: String, tr_data: Dictionary) -> PanelContainer:
 	var nm := Label.new()
 	nm.text = str(tr_data.get("name", tid.capitalize()))
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nm.add_theme_font_size_override("font_size", 13)
+	nm.add_theme_font_size_override("font_size", 11)
 	nm.add_theme_color_override("font_color", Color.WHITE)
 	vb.add_child(nm)
 
 	var tt := Label.new()
 	tt.text = str(tr_data.get("title", ""))
 	tt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tt.add_theme_font_size_override("font_size", 10)
+	tt.add_theme_font_size_override("font_size", 9)
 	tt.add_theme_color_override("font_color", Color("#94a3b8"))
 	tt.clip_text = true
 	vb.add_child(tt)
@@ -430,67 +498,76 @@ func _build_fighter_card(fid: String, fd: Dictionary) -> PanelContainer:
 	panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	var pad := MarginContainer.new()
-	pad.add_theme_constant_override("margin_left", 14)
-	pad.add_theme_constant_override("margin_top", 12)
-	pad.add_theme_constant_override("margin_right", 14)
-	pad.add_theme_constant_override("margin_bottom", 12)
+	pad.add_theme_constant_override("margin_left", 8)
+	pad.add_theme_constant_override("margin_top", 5)
+	pad.add_theme_constant_override("margin_right", 8)
+	pad.add_theme_constant_override("margin_bottom", 5)
 	panel.add_child(pad)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 8)
+	vb.add_theme_constant_override("separation", 3)
 	pad.add_child(vb)
 
 	# Top row: PMD Portrait + Name/Type + Badges
 	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 10)
+	top.add_theme_constant_override("separation", 8)
 	vb.add_child(top)
 
 	var pic_frame := PanelContainer.new()
-	pic_frame.add_theme_stylebox_override("panel", _make_box(Color("#020617"), Color.html(str(fd.get("color", "#38bdf8"))), 2, 10))
+	pic_frame.add_theme_stylebox_override("panel", _make_box(Color("#020617"), Color.html(str(fd.get("color", "#38bdf8"))), 2, 8))
 	top.add_child(pic_frame)
 
-	var pic := _make_pixel_portrait(64)
+	var pic := _make_pixel_portrait(36)
 	pic.texture = GameData.get_fighter_portrait_texture(fid)
 	pic_frame.add_child(pic)
 
 	var head_vb := VBoxContainer.new()
 	head_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head_vb.add_theme_constant_override("separation", 3)
+	head_vb.add_theme_constant_override("separation", 2)
 	top.add_child(head_vb)
 
 	var nm := Label.new()
 	nm.text = str(fd.get("name", fid.capitalize()))
-	nm.add_theme_font_size_override("font_size", 18)
+	nm.clip_text = true
+	nm.add_theme_font_size_override("font_size", 15)
 	nm.add_theme_color_override("font_color", Color.WHITE)
 	head_vb.add_child(nm)
 
 	var f_type := str(fd.get("type", "NORMAL"))
 	var type_col := GameData.get_type_color(f_type)
+	var bs: Dictionary = fd.get("base_stats", {})
+	var m1_melee := bool(fd.get("move1", {}).get("is_melee", false))
+	var tag_str := "MELEE" if m1_melee else "RANGED"
 	var type_lbl := Label.new()
-	type_lbl.text = "%s  •  HP %d  •  SPD %d" % [f_type, int(fd.get("hp", 120)), int(fd.get("speed", 200))]
-	type_lbl.add_theme_font_size_override("font_size", 11)
+	type_lbl.text = "%s • %s • HP%d A%d D%d SA%d SD%d SP%d" % [
+		f_type, tag_str,
+		int(bs.get("hp", 80)), int(bs.get("atk", 90)), int(bs.get("def", 80)),
+		int(bs.get("spa", 90)), int(bs.get("spd", 80)), int(bs.get("spe", 90)),
+	]
+	type_lbl.clip_text = true
+	type_lbl.add_theme_font_size_override("font_size", 9)
 	type_lbl.add_theme_color_override("font_color", type_col.lightened(0.2))
 	head_vb.add_child(type_lbl)
 
 	var role_lbl := Label.new()
 	role_lbl.name = "RoleBadge"
-	role_lbl.add_theme_font_size_override("font_size", 11)
+	role_lbl.clip_text = true
+	role_lbl.add_theme_font_size_override("font_size", 10)
 	role_lbl.add_theme_color_override("font_color", Color("#facc15"))
 	head_vb.add_child(role_lbl)
 
-	# Move Kit list
+	# Compact 2-line Move Kit list
 	var m1: Dictionary = fd.get("move1", {})
 	var m2: Dictionary = fd.get("move2", {})
 	var ult: Dictionary = fd.get("ult", {})
 	var kit_lbl := Label.new()
-	kit_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	kit_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	kit_lbl.add_theme_font_size_override("font_size", 12)
+	kit_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	kit_lbl.clip_text = true
+	kit_lbl.add_theme_font_size_override("font_size", 10)
 	kit_lbl.add_theme_color_override("font_color", Color("#cbd5e1"))
-	kit_lbl.text = "[J] %s\n[K] %s\n[Shift] %s\n[Space] %s" % [
+	kit_lbl.text = "[J] %s • [K] %s • [Spc] %s" % [
 		str(m1.get("name", "Basic")),
 		str(m2.get("name", "Standard")),
-		str(fd.get("dash_name", "Dash")),
 		str(ult.get("name", "Signature")),
 	]
 	vb.add_child(kit_lbl)
@@ -503,9 +580,9 @@ func _build_fighter_card(fid: String, fd: Dictionary) -> PanelContainer:
 	var pick_you := Button.new()
 	pick_you.text = "PLAY"
 	pick_you.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pick_you.custom_minimum_size = Vector2(0, 30)
-	pick_you.add_theme_font_size_override("font_size", 11)
-	_style_button(pick_you, Color("#312e81"), Color("#6366f1"), Color("#e0e7ff"), 7)
+	pick_you.custom_minimum_size = Vector2(0, 22)
+	pick_you.add_theme_font_size_override("font_size", 10)
+	_style_button(pick_you, Color("#312e81"), Color("#6366f1"), Color("#e0e7ff"), 6)
 	pick_you.pressed.connect(func() -> void:
 		selected_player_id = fid
 		_refresh_ui()
@@ -515,9 +592,9 @@ func _build_fighter_card(fid: String, fd: Dictionary) -> PanelContainer:
 	var pick_boss := Button.new()
 	pick_boss.text = "SET BOSS"
 	pick_boss.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pick_boss.custom_minimum_size = Vector2(0, 30)
-	pick_boss.add_theme_font_size_override("font_size", 11)
-	_style_button(pick_boss, Color("#4c0519"), Color("#f43f5e"), Color("#ffe4e6"), 7)
+	pick_boss.custom_minimum_size = Vector2(0, 22)
+	pick_boss.add_theme_font_size_override("font_size", 10)
+	_style_button(pick_boss, Color("#4c0519"), Color("#f43f5e"), Color("#ffe4e6"), 6)
 	pick_boss.pressed.connect(func() -> void:
 		selected_boss_id = fid
 		_refresh_ui()
@@ -550,6 +627,10 @@ func _resolved_rival_trainer() -> String:
 	return selected_rival_trainer
 
 func _refresh_ui() -> void:
+	if _res_opt != null:
+		_res_opt.selected = GameData.display_res_idx
+	if _mode_btn != null:
+		_mode_btn.text = GameData.DISPLAY_MODE_LABELS[GameData.display_mode_idx]
 	# Tier buttons
 	for t_id: String in _tier_buttons.keys():
 		var btn: Button = _tier_buttons[t_id]
@@ -598,10 +679,21 @@ func _refresh_ui() -> void:
 		else:
 			card.add_theme_stylebox_override("panel", _make_box(Color("#0b1120"), Color("#1e293b"), 1, 10))
 
+	# Type Filter pills highlight & Roster card filtering
+	for ft: String in _type_filter_buttons.keys():
+		var fbtn: Button = _type_filter_buttons[ft]
+		if ft == selected_type_filter:
+			var t_col := Color("#f59e0b") if ft == "ALL" else GameData.get_type_color(ft)
+			_style_button(fbtn, t_col.darkened(0.35), t_col, Color.WHITE, 6)
+		else:
+			_style_button(fbtn, Color("#0f172a"), Color("#1e293b"), Color("#94a3b8"), 6)
+
 	# Fighter Roster card highlights & Ace synergy tag
 	var p_aces: Array = p_tr.get("aces", [])
 	for fid: String in _fighter_cards.keys():
 		var card: PanelContainer = _fighter_cards[fid]
+		var f_type := str(GameData.get_fighter(fid).get("type", "NORMAL"))
+		card.visible = (selected_type_filter == "ALL" or f_type == selected_type_filter)
 		var is_p := (fid == selected_player_id)
 		var is_b := (fid == selected_boss_id)
 		var is_ace := p_aces.has(fid)

@@ -71,6 +71,14 @@ func _init_textured_streams() -> void:
 		tex_key = "beam_electric"
 	elif move_type == "GRASS":
 		tex_key = "beam_grass"
+	elif move_type == "DRAGON":
+		tex_key = "beam_dragon"
+	elif move_type == "STEEL":
+		tex_key = "beam_steel"
+	elif move_type == "DARK":
+		tex_key = "beam_dark"
+	elif move_type == "GHOST":
+		tex_key = "beam_ghost"
 	var beam_tex := VFXTextures.get_tex(tex_key)
 
 	_beam_mat = ShaderMaterial.new()
@@ -238,6 +246,18 @@ func _draw() -> void:
 	elif move_type == "GRASS":
 		c_mid = Color("#22c55e", alpha)
 		c_in = Color("#dcfce7", alpha)
+	elif move_type == "DRAGON":
+		c_mid = Color("#10b981", alpha)
+		c_in = Color("#fef9c3", alpha)
+	elif move_type == "STEEL":
+		c_mid = Color("#cbd5e1", alpha)
+		c_in = Color("#ffffff", alpha)
+	elif move_type == "DARK":
+		c_mid = Color("#9333ea", alpha)
+		c_in = Color("#fde68a", alpha)
+	elif move_type == "GHOST":
+		c_mid = Color("#a855f7", alpha)
+		c_in = Color("#f3e8ff", alpha)
 
 	# Pressurized muzzle shockwave ring at cannon/mouth origin
 	var ring_r := width_start * (0.65 + 0.14 * sin(time_sec * 36.0))

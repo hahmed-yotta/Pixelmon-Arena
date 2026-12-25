@@ -110,6 +110,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if not phase_35_triggered and hp_frac <= 0.35:
 		phase_35_triggered = true
+		if not boss.is_mega:
+			boss.trigger_mega_evolution()
 		_start_phase_surge(ang)
 		return
 
@@ -127,8 +129,10 @@ func _physics_process(delta: float) -> void:
 	match state:
 		State.COMBO:
 			boss.face_angle = ang
-			# Maintain comfortable caster spacing while strafing
-			var desired_dist := 290.0 if boss.fighter_id != "blastoise" else 255.0
+			# Melee Bosses close to strike range; ranged casters hold spacing while strafing
+			var b_fd := GameData.get_fighter(boss.fighter_id)
+			var is_melee_boss := bool(b_fd.get("move1", {}).get("is_melee", false))
+			var desired_dist := 170.0 if is_melee_boss else (255.0 if boss.fighter_id == "blastoise" else 290.0)
 			var move_dir := Vector2.ZERO
 			if dist > desired_dist + 45.0:
 				move_dir = to_target.normalized()
@@ -227,23 +231,29 @@ func _begin_telegraph(ang: float) -> void:
 	else:
 		boss.is_spell_break_channeling = false
 		var roll := randf()
-		if boss.fighter_id == "blastoise":
-			# Prioritize physical Rapid Spin vs Water-resistant foes, plus Surf Wave cone & Hydro Pump!
+		var extras: Array = fd.get("boss_extra_moves", [])
+		var picked_extra: Dictionary = {}
+		if not extras.is_empty():
 			var tgt_type := str(GameData.get_fighter(target.fighter_id).get("type", "NORMAL"))
-			var water_res := GameData.get_type_mult("WATER", tgt_type) < 1.0
-			if water_res and roll < 0.42:
-				pending_attack = "rapid_spin"
-				state_timer = 0.52
-				trainer_command.emit(_get_trainer_name(), "Blastoise, use RAPID SPIN!", Color("#e2e8f0"))
-			elif roll < 0.68:
-				pending_attack = "surf_wave"
-				state_timer = 0.64
-				trainer_command.emit(_get_trainer_name(), "Blastoise, use SURF WAVE!", col)
-			else:
-				pending_attack = "standard"
-				state_timer = 0.72
-				trainer_command.emit(_get_trainer_name(), "Blastoise, use HYDRO PUMP!", col)
-		elif roll < 0.50:
+			var accum := 0.0
+			for ex in extras:
+				if not (ex is Dictionary):
+					continue
+				var pref_type := str(ex.get("prefer_vs_type_resist", ""))
+				if not pref_type.is_empty() and GameData.get_type_mult(pref_type, tgt_type) >= 1.0:
+					continue
+				accum += float(ex.get("weight", 0.30))
+				if roll < accum:
+					picked_extra = ex
+					break
+
+		if not picked_extra.is_empty():
+			pending_attack = str(picked_extra.get("key", "standard"))
+			state_timer = float(picked_extra.get("telegraph", 0.62)) / _get_tier_speed_mult()
+			var ex_label := str(picked_extra.get("label", pending_attack.to_upper()))
+			var ex_col := Color.html(str(picked_extra.get("color", str(fd.get("color", "#38bdf8")))))
+			trainer_command.emit(_get_trainer_name(), "%s, use %s!" % [boss.fighter_id.capitalize(), ex_label], ex_col)
+		elif roll < 0.54:
 			pending_attack = "standard"
 			state_timer = 0.68 / _get_tier_speed_mult()
 			var m2_name := str(fd.get("move2", {}).get("name", "SPECIAL")).to_upper()
@@ -253,20 +263,42 @@ func _begin_telegraph(ang: float) -> void:
 			state_timer = 0.42 / _get_tier_speed_mult()
 
 	boss.start_charge_gather(state_timer, col)
-	boss.animator.set_anim("Charge" if pending_attack != "basic" else "Attack", true)
+	boss.animator.set_anim("Charge" if pending_attack != "basic" else "Shoot", true)
 
 func _execute_telegraphed_attack() -> void:
 	boss.is_boss_telegraphing = false
 	boss.is_spell_break_channeling = false
 	boss.trigger_release_glint()
 
-	if pending_attack == "rapid_spin":
+	var fd := GameData.get_fighter(boss.fighter_id)
+	var extra_mv: Dictionary = {}
+	for ex in fd.get("boss_extra_moves", []):
+		if ex is Dictionary and str(ex.get("key", "")) == pending_attack:
+			extra_mv = ex
+			break
+
+	if str(extra_mv.get("kind", "")) == "dash_ram":
+		boss.animator.set_anim(str(extra_mv.get("anim", "Attack")), true)
 		boss.dash_dir = Vector2(cos(pending_angle), sin(pending_angle))
 		boss.fsm.start_dash(0.32)
 		boss.move_vel = boss.dash_dir * 480.0
 	else:
+		var mv: Dictionary = extra_mv
+		if mv.is_empty():
+			var mv_key := "ult" if pending_attack == "signature" else ("move2" if pending_attack == "standard" else "move1")
+			mv = fd.get(mv_key, {})
+		var is_melee_mv := bool(mv.get("is_melee", false))
+		var release_anim := "Attack" if is_melee_mv else "Shoot"
+		var anchor := str(mv.get("origin_anchor", ""))
+		boss.animator.set_anim(release_anim, true)
 		var kind := "beam" if (pending_attack == "standard" or pending_attack == "signature") else "basic"
-		var origin := boss.animator.get_cast_origin(boss.global_position, pending_angle, kind)
+		var origin := boss.animator.get_cast_origin(boss.global_position, pending_angle, kind, anchor)
+		if is_instance_valid(target) and target.hp > 0.0:
+			var thb := target.animator.get_hitbox_info()
+			var t_center := target.global_position + Vector2(thb["offset"])
+			pending_angle = (t_center - origin).angle()
+			origin = boss.animator.get_cast_origin(boss.global_position, pending_angle, kind, anchor)
+			pending_angle = (t_center - origin).angle()
 		boss_attack_fired.emit(boss, pending_attack, origin, pending_angle)
 
 	attacks_left -= 1

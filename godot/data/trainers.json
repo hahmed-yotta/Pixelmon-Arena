@@ -9,7 +9,13 @@
       "color": "#ef4444",
       "team_buff": "+12% Beam dmg & +20% Beam Clash power",
       "aces": ["charizard"],
-      "ace_desc": "Charizard: Blaze & Mega Charizard X synergy"
+      "ace_desc": "Charizard: Blaze & Mega Charizard X synergy",
+      "barks": {
+        "start": "...!",
+        "mega": "...!!",
+        "clash": "...!",
+        "low_hp": "...!!!"
+      }
     },
     "blue": {
       "id": "blue",
@@ -18,8 +24,14 @@
       "sprite": "res://assets/trainers/blue.png",
       "color": "#38bdf8",
       "team_buff": "+20% Reaction dmg & -12% Standard CD",
-      "aces": ["blastoise"],
-      "ace_desc": "Blastoise: Shell Poise & Hydro Spin mastery"
+      "aces": ["blastoise", "metagross"],
+      "ace_desc": "Blastoise & Metagross: Heavy armor & reaction mastery",
+      "barks": {
+        "start": "Smell ya later? Nah, let's settle this right now!",
+        "mega": "Check out this Mega Evolution!",
+        "clash": "No way I'm losing a beam struggle!",
+        "low_hp": "Okay, you're good... time to get serious!"
+      }
     },
     "giovanni": {
       "id": "giovanni",
@@ -28,8 +40,14 @@
       "sprite": "res://assets/trainers/giovanni.png",
       "color": "#e879f9",
       "team_buff": "+15% Heavy dmg & knockback force",
-      "aces": ["mewtwo"],
-      "ace_desc": "Mewtwo: Psychic Parry & Mind Lance focus"
+      "aces": ["mewtwo", "gengar", "tyranitar"],
+      "ace_desc": "Mewtwo, Gengar & Tyranitar: Ruthless heavy pressure",
+      "barks": {
+        "start": "Witness the overwhelming might of Team Rocket.",
+        "mega": "Behold perfection unleashed!",
+        "clash": "Futile resistance!",
+        "low_hp": "Insolent... I will end this myself!"
+      }
     },
     "zinnia": {
       "id": "zinnia",
@@ -38,8 +56,14 @@
       "sprite": "res://assets/trainers/zinnia.png",
       "color": "#34d399",
       "team_buff": "+15% Ult Charge gain & Forme Tempo",
-      "aces": ["deoxys"],
-      "ace_desc": "Deoxys: Cosmic Star & Forme-Shift synergy"
+      "aces": ["rayquaza", "deoxys", "sceptile"],
+      "ace_desc": "Rayquaza & Deoxys: Ancient sky & cosmic synergy",
+      "barks": {
+        "start": "Let the skies and earth bear witness to our clash!",
+        "mega": "Heed the call of the ancients — ascend!",
+        "clash": "Feel the roar of the heavens!",
+        "low_hp": "This storm is only getting fiercer!"
+      }
     },
     "ash": {
       "id": "ash",
@@ -48,8 +72,14 @@
       "sprite": "res://assets/trainers/ash.png",
       "color": "#facc15",
       "team_buff": "+15% Ult/Mega gain on 3-hit combos",
-      "aces": ["pikachu", "charizard"],
-      "ace_desc": "Pikachu & Charizard: High-tempo combo & Shadow Step synergy"
+      "aces": ["pikachu", "greninja", "infernape", "charizard"],
+      "ace_desc": "Pikachu, Greninja & Infernape: High-tempo combo synergy",
+      "barks": {
+        "start": "I choose you! Let's give this everything we've got!",
+        "mega": "Our bond is at full power — let's go!",
+        "clash": "Push back! We're not losing this beam clash!",
+        "low_hp": "It's never over until the very last second!"
+      }
     },
     "gold": {
       "id": "gold",
@@ -58,8 +88,14 @@
       "sprite": "res://assets/trainers/gold.png",
       "color": "#fbbf24",
       "team_buff": "+10% Move Speed & faster Sprint ramp",
-      "aces": ["sceptile", "charizard", "blastoise"],
-      "ace_desc": "Sceptile: Agile kiting & Dash-Cancel fluidity"
+      "aces": ["scizor", "sceptile", "tyranitar"],
+      "ace_desc": "Scizor & Sceptile: Agile kiting & Dash-Cancel fluidity",
+      "barks": {
+        "start": "Alright! Let's make this a battle to remember!",
+        "mega": "Whoa — Mega Evolution time!",
+        "clash": "Here comes maximum output!",
+        "low_hp": "Now my heart's really pumping!"
+      }
     },
     "cynthia": {
       "id": "cynthia",
@@ -68,8 +104,14 @@
       "sprite": "res://assets/trainers/cynthia.png",
       "color": "#a855f7",
       "team_buff": "+15% Super-Effective & Counter-Hit dmg",
-      "aces": ["mewtwo"],
-      "ace_desc": "Precision punish & Poise-break focus"
+      "aces": ["garchomp", "lucario", "mewtwo"],
+      "ace_desc": "Garchomp & Lucario: Precision punish & Poise-break focus",
+      "barks": {
+        "start": "Show me the bond you share with your Pokémon.",
+        "mega": "Witness the zenith of our training!",
+        "clash": "Impressive resolve... let's test our limits!",
+        "low_hp": "My heart races... this is a true Championship clash!"
+      }
     },
     "silver": {
       "id": "silver",
@@ -78,8 +120,14 @@
       "sprite": "res://assets/trainers/silver.png",
       "color": "#f43f5e",
       "team_buff": "-15% Dash CD & ruthless pressure",
-      "aces": ["deoxys"],
-      "ace_desc": "Aggressive Dash-Cancel & Spell-Break focus"
+      "aces": ["weavile", "tyranitar", "gengar"],
+      "ace_desc": "Weavile, Tyranitar & Gengar: Ruthless Dash-Cancel pressure",
+      "barks": {
+        "start": "Don't waste my time. Show me real strength!",
+        "mega": "Hmph. Now you'll see true power!",
+        "clash": "My beam will overwhelm yours!",
+        "low_hp": "Tch... I refuse to lose to you!"
+      }
     }
   }
 }

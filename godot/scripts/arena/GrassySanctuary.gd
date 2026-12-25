@@ -380,6 +380,9 @@ func _draw() -> void:
 			draw_rect(Rect2(bx, by, 3.0, 3.0), Color("#ffffff", 0.72 * alpha))
 			if float(d.get("electrified", 0.0)) > 0.0:
 				_draw_ellipse_outline(p, r * 0.95, r * 0.65, Color("#fde047", 0.88), 2.2)
+		elif d["kind"] == "cracked_earth":
+			var ce_tex := VFXTextures.get_tex("cracked_earth")
+			draw_texture_rect(ce_tex, Rect2(p.x - w * 0.5, p.y - h * 0.5, w, h), false, Color(1.0, 1.0, 1.0, 0.92 * alpha))
 		else:
 			var s_tex := VFXTextures.get_tex("scorch_mark")
 			var glow := 0.85 + 0.15 * sin(time_sec * 6.0 + sd)

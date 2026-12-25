@@ -87,6 +87,37 @@ func _resolve_texture() -> void:
 		"wol_leaf_blade":
 			_tex = VFXTextures.get_tex("leaf_blade")
 			_trail_color = Color("#4ade80")
+		"wol_ice_shard":
+			_tex = VFXTextures.get_tex("ice_shard")
+			_trail_color = Color("#22d3ee")
+		"wol_aura_sphere":
+			_tex = VFXTextures.get_tex("aura_sphere")
+			_trail_color = Color("#38bdf8")
+		"wol_water_shuriken":
+			var is_ash_g := is_instance_valid(owner_fighter) and owner_fighter.fighter_id == "greninja" and owner_fighter.is_mega
+			_tex = VFXTextures.get_tex("water_shuriken_red" if is_ash_g else "water_shuriken")
+			_trail_color = Color("#ef4444") if is_ash_g else Color("#38bdf8")
+		"wol_dark_slash":
+			_tex = VFXTextures.get_tex("dark_slash")
+			_trail_color = Color("#818cf8")
+		"wol_shadow_ball":
+			_tex = VFXTextures.get_tex("shadow_ball")
+			_trail_color = Color("#a855f7")
+		"wol_dragon_slash":
+			_tex = VFXTextures.get_tex("dragon_slash")
+			_trail_color = Color("#34d399")
+		"wol_rock_boulder":
+			_tex = VFXTextures.get_tex("rock_boulder")
+			_trail_color = Color("#f59e0b")
+		"wol_steel_pulse":
+			_tex = VFXTextures.get_tex("steel_pulse")
+			_trail_color = Color("#cbd5e1")
+		"wol_bug_slash":
+			_tex = VFXTextures.get_tex("bug_slash")
+			_trail_color = Color("#a3e635")
+		"wol_mach_ember":
+			_tex = VFXTextures.get_tex("mach_ember")
+			_trail_color = Color("#ef4444")
 		_:
 			_tex = VFXTextures.get_tex("cosmic_star")
 			_trail_color = Color("#fda4af")
@@ -182,16 +213,27 @@ func _draw() -> void:
 	for i in range(_trail.size()):
 		var t := float(i + 1) / float(_trail.size() + 1)
 		var local_p := to_local(_trail[i])
-		var sz := radius * 0.85 * t
-		draw_rect(Rect2(local_p - Vector2(sz * 0.5, sz * 0.5), Vector2(sz, sz)), Color(_trail_color.r, _trail_color.g, _trail_color.b, 0.36 * t))
+		var sz := radius * 0.92 * t
+		draw_rect(Rect2(local_p - Vector2(sz * 0.5, sz * 0.5), Vector2(sz, sz)), Color(_trail_color.r, _trail_color.g, _trail_color.b, 0.42 * t))
 
-	# Crisp pixel-art projectile texture rotated along flight vector (with spin for star/orb)
+	# Soft elemental outer halo behind every projectile
+	var halo_r := maxf(16.0, radius * 1.48)
+	draw_circle(Vector2.ZERO, halo_r, Color(_trail_color.r, _trail_color.g, _trail_color.b, 0.20))
+
+	# Extra orbiting aura rings on Lucario's oversized Aura Sphere!
+	if vfx_style == "wol_aura_sphere" and radius >= 18.0:
+		var ring_r := radius * (1.28 + sin(time_sec * 18.0) * 0.08)
+		draw_arc(Vector2.ZERO, ring_r, time_sec * 6.0, time_sec * 6.0 + PI * 1.35, 22, Color("#7dd3fc", 0.78), 2.8)
+		draw_arc(Vector2.ZERO, ring_r * 0.82, -time_sec * 8.0, -time_sec * 8.0 + PI * 1.25, 18, Color("#ffffff", 0.65), 2.0)
+
+	# Crisp pixel-art projectile texture rotated along flight vector (with spin for star/orb/shuriken/aura)
 	if _tex != null:
 		var draw_ang := angle
-		if vfx_style == "wol_cosmic_star" or vfx_style == "wol_cosmic_orb":
-			draw_ang = time_sec * 10.0
+		if vfx_style == "wol_cosmic_star" or vfx_style == "wol_cosmic_orb" or vfx_style == "wol_water_shuriken" or vfx_style == "wol_aura_sphere" or vfx_style == "wol_shadow_ball" or vfx_style == "wol_rock_boulder":
+			draw_ang = time_sec * (14.0 if vfx_style == "wol_water_shuriken" else 10.0)
 		var pulse := 1.0 + sin(time_sec * 24.0) * 0.07
-		var draw_w := maxf(28.0, radius * 2.8) * pulse
+		var scale_mult := 3.15 if vfx_style == "wol_aura_sphere" else 2.85
+		var draw_w := maxf(30.0, radius * scale_mult) * pulse
 		var aspect := float(_tex.get_height()) / maxf(1.0, float(_tex.get_width()))
 		var draw_h := draw_w * aspect
 		draw_set_transform(Vector2.ZERO, draw_ang, Vector2.ONE)

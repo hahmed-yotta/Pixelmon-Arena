@@ -65,6 +65,17 @@ var _world_overlay: Node2D = null
 var _slowmo_token: int = 0
 var _ko_token: int = 0
 
+# Clutch Overdrive, Trainer Barks & Post-Match Arcade Stats
+var _clutch_triggered: bool = false
+var _p_low_bark_done: bool = false
+var _b_low_bark_done: bool = false
+var _match_time: float = 0.0
+var _stats_dmg_dealt: float = 0.0
+var _stats_perfect_dodges: int = 0
+var _stats_counters: int = 0
+var _stats_spell_breaks: int = 0
+var _stats_reactions: int = 0
+
 func _ready() -> void:
 	setup_screen.start_requested.connect(_on_setup_start_requested)
 	$CanvasLayer/PausePanel/Margin/VBox/ResumeBtn.pressed.connect(_toggle_pause)
@@ -72,6 +83,7 @@ func _ready() -> void:
 	$CanvasLayer/PausePanel/Margin/VBox/SetupBtn.pressed.connect(_return_to_setup)
 	$CanvasLayer/ResultPanel/Margin/VBox/RematchBtn.pressed.connect(_restart_battle)
 	$CanvasLayer/ResultPanel/Margin/VBox/ChangeBtn.pressed.connect(_return_to_setup)
+	_build_pause_display_controls()
 
 	intro = PokeballIntro.new()
 	intro.pokemon_materialized.connect(_on_pokemon_materialized)
@@ -112,6 +124,27 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
+
+func _build_pause_display_controls() -> void:
+	var vbox: VBoxContainer = $CanvasLayer/PausePanel/Margin/VBox
+	var disp_row := HBoxContainer.new()
+	disp_row.add_theme_constant_override("separation", 6)
+	var res_opt := OptionButton.new()
+	res_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for lbl: String in GameData.RESOLUTION_LABELS:
+		res_opt.add_item(lbl)
+	res_opt.selected = GameData.display_res_idx
+	res_opt.item_selected.connect(func(idx: int) -> void:
+		GameData.apply_display_settings(idx, GameData.display_mode_idx, true)
+	)
+	disp_row.add_child(res_opt)
+	var fs_btn := Button.new()
+	fs_btn.text = "Fullscreen"
+	fs_btn.pressed.connect(func() -> void:
+		GameData.toggle_fullscreen()
+	)
+	disp_row.add_child(fs_btn)
+	vbox.add_child(disp_row)
 
 func _show_setup_screen() -> void:
 	Engine.time_scale = 1.0
@@ -162,6 +195,15 @@ func _start_battle() -> void:
 	_dodge_flash_timer = 0.0
 	_last_p_mood = "normal"
 	_last_b_mood = "normal"
+	_clutch_triggered = false
+	_p_low_bark_done = false
+	_b_low_bark_done = false
+	_match_time = 0.0
+	_stats_dmg_dealt = 0.0
+	_stats_perfect_dodges = 0
+	_stats_counters = 0
+	_stats_spell_breaks = 0
+	_stats_reactions = 0
 	_clear_battle_entities()
 	setup_screen.visible = false
 	battle_hud.visible = true
@@ -217,11 +259,15 @@ func _start_battle() -> void:
 	player.hydro_spin_triggered.connect(_on_hydro_spin)
 	player.rapid_spin_impact.connect(_on_rapid_spin_impact)
 	player.wall_splat_triggered.connect(_on_wall_splat)
+	player.mega_evolved.connect(_on_mega_evolved)
+	player.aura_sense_countered.connect(_on_aura_sense_countered)
 	player.ko_triggered.connect(_on_fighter_ko)
 
 	boss.spell_break_triggered.connect(_on_spell_break)
 	boss.rapid_spin_impact.connect(_on_rapid_spin_impact)
 	boss.wall_splat_triggered.connect(_on_wall_splat)
+	boss.mega_evolved.connect(_on_mega_evolved)
+	boss.aura_sense_countered.connect(_on_aura_sense_countered)
 	boss.ko_triggered.connect(_on_fighter_ko)
 
 	boss_ai.setup(boss, player, selected_tier, selected_rival_trainer)
@@ -242,8 +288,28 @@ func _on_intro_finished() -> void:
 		player.combat_locked = false
 	if is_instance_valid(boss):
 		boss.combat_locked = false
+	_emit_trainer_bark(false, "start")
+	_emit_trainer_bark(true, "start")
+
+func _emit_trainer_bark(for_player: bool, key: String) -> void:
+	var tid := selected_player_trainer if for_player else selected_rival_trainer
+	var tr := GameData.get_trainer(tid)
+	var barks: Dictionary = tr.get("barks", {})
+	var line := str(barks.get(key, ""))
+	if line.is_empty():
+		return
+	var col := Color.html(str(tr.get("color", "#38bdf8")))
+	if for_player:
+		_show_player_callout(line, col)
+	else:
+		_show_enemy_callout(str(tr.get("name", "Rival")), line, col)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo and (ke.keycode == KEY_F11 or (ke.keycode == KEY_ENTER and ke.alt_pressed)):
+			GameData.toggle_fullscreen()
+			return
 	if not in_battle:
 		return
 	if event.is_action_pressed("pause"):
@@ -271,185 +337,18 @@ func _on_boss_attack_fired(f: Fighter, attack_kind: String, origin: Vector2, ang
 func _spawn_fighter_attack(caster: Fighter, target: Fighter, move_key: String, origin: Vector2, angle: float) -> void:
 	if is_instance_valid(active_clash):
 		return
-	var fd := GameData.get_fighter(caster.fighter_id)
-	var m1: Dictionary = fd.get("move1", {})
-	var m2: Dictionary = fd.get("move2", {})
-	var ult: Dictionary = fd.get("ult", {})
+	if move_key == "signature_ult":
+		_trigger_ult_cutin(caster, _get_cinematic_ult_name(caster.fighter_id))
+	MoveDispatcher.execute_move(self, arena, caster, target, move_key, origin, angle, {
+		"on_hit": _on_hit_resolved,
+		"on_clash": _on_beam_clash_triggered,
+		"on_heal": _on_drain_healed,
+	})
 
-	if move_key == "surf_wave":
-		var cone := WaterCone.new()
-		cone.setup(caster, target, arena, origin, angle, 24.0)
-		cone.hit_resolved.connect(_on_hit_resolved)
-		cone.add_to_group("battle_fx")
-		add_child(cone)
-		SynthAudio.play_beam()
-		return
-
-	if move_key == "basic" or move_key.begins_with("basic"):
-		var is_finisher := (move_key == "basic3")
-		var vfx := str(m1.get("vfx", "wol_aqua_arc"))
-		if caster.fighter_id == "blastoise" and is_finisher:
-			vfx = "wol_bubble_sphere"
-		elif caster.fighter_id == "mewtwo" and is_finisher:
-			vfx = "wol_mind_lance"
-		elif caster.fighter_id == "deoxys" and is_finisher:
-			# Tri-Spread Cosmic Star!
-			for spread: float in [-0.18, 0.0, 0.18]:
-				_spawn_projectile(caster, target, origin, angle + spread, {
-					"type": "PSYCHIC", "vfx": "wol_cosmic_star", "hit_kind": "basic",
-					"damage": float(m1.get("damage", 12)) * 0.72, "poise": 4.0,
-					"speed": 650.0, "radius": 11.0, "range": 480.0,
-				})
-			return
-
-		_spawn_projectile(caster, target, origin, angle, {
-			"type": str(m1.get("type", "WATER")),
-			"vfx": vfx,
-			"hit_kind": "basic",
-			"damage": float(m1.get("damage", 14)) * (1.35 if is_finisher else 1.0),
-			"poise": 7.0 if is_finisher else 4.0,
-			"speed": float(m1.get("speed", 540)),
-			"radius": float(m1.get("radius", 11)) * (1.35 if is_finisher else 1.0),
-			"range": float(m1.get("range", 450)),
-			"leaves_water": (caster.fighter_id == "blastoise" and is_finisher),
-			"leaves_scorch": (caster.fighter_id == "charizard" and is_finisher),
-			"pierce": (caster.fighter_id == "mewtwo" and is_finisher),
-		})
-	elif move_key == "standard":
-		match caster.fighter_id:
-			"blastoise":
-				# Tapered expanding Hydro Pump beam (22 -> 56px, 740 px/s)
-				_spawn_beam(caster, target, origin, angle, {
-					"type": "WATER", "vfx": "hydro_pump", "hit_kind": "standard",
-					"damage": float(m2.get("damage", 28)), "poise": 22.0,
-					"max_len": 520.0, "expand_speed": 740.0, "width_start": 22.0, "width_end": 56.0, "life": 0.56
-				})
-			"charizard":
-				# 5-flame Flamethrower cone
-				for i in range(5):
-					var off := (float(i) - 2.0) * 0.14
-					_spawn_projectile(caster, target, origin, angle + off, {
-						"type": "FIRE", "vfx": "flamethrower", "hit_kind": "standard",
-						"damage": float(m2.get("damage", 11)), "poise": 8.0,
-						"speed": 500.0, "radius": 13.0, "range": 380.0, "leaves_scorch": (i == 2)
-					})
-			"mewtwo":
-				# Psychic Parry: reflects nearby enemy projectiles + emits kinetic shockwave
-				var reflected_any := false
-				for node in get_tree().get_nodes_in_group("battle_fx"):
-					var pr := node as Projectile
-					if pr != null and pr.owner_fighter != caster and pr.global_position.distance_to(caster.global_position) <= 165.0:
-						pr.reflect_by(caster, target)
-						reflected_any = true
-				if is_instance_valid(target) and caster.global_position.distance_to(target.global_position) <= 175.0:
-					var dir := (target.global_position - caster.global_position).normalized()
-					var res := CombatResolver.apply_hit(caster, target, 22.0, "PSYCHIC", "standard", 24.0, dir, 240.0)
-					_on_hit_resolved(target.global_position, res, "PSYCHIC")
-				elif not reflected_any:
-					_spawn_projectile(caster, target, origin, angle, {
-						"type": "PSYCHIC", "vfx": "wol_mind_lance", "hit_kind": "standard",
-						"damage": 22.0, "poise": 22.0, "speed": 620.0, "radius": 16.0, "range": 480.0, "pierce": true
-					})
-			"pikachu":
-				# Thunderbolt: high-speed instant lightning pillar beam
-				_spawn_beam(caster, target, origin, angle, {
-					"type": "ELECTRIC", "vfx": "thunderbolt", "hit_kind": "standard",
-					"damage": float(m2.get("damage", 26)), "poise": 22.0,
-					"max_len": 580.0, "expand_speed": 1400.0, "width_start": 18.0, "width_end": 46.0, "life": 0.44,
-				})
-			"sceptile":
-				# Giga Drain: piercing verdant energy orb + heals Sceptile on cast
-				caster.hp = minf(caster.max_hp, caster.hp + 12.0)
-				_spawn_popup(caster.global_position + Vector2(0.0, -54.0), "+12 HP", Color("#4ade80"))
-				_spawn_projectile(caster, target, origin, angle, {
-					"type": "GRASS", "vfx": "wol_leaf_blade", "hit_kind": "standard",
-					"damage": float(m2.get("damage", 24)), "poise": 22.0,
-					"speed": 600.0, "radius": 16.0, "range": 520.0, "pierce": true,
-				})
-			_:
-				# Deoxys Psycho Boost Homing Orb
-				_spawn_projectile(caster, target, origin, angle, {
-					"type": "PSYCHIC", "vfx": "wol_cosmic_orb", "hit_kind": "standard",
-					"damage": float(m2.get("damage", 28)), "poise": 24.0,
-					"speed": 520.0, "radius": 16.0, "range": 560.0, "homing": true
-				})
-	elif move_key == "signature" or move_key == "signature_ult":
-		var is_cinematic := (move_key == "signature_ult")
-		var is_twin := (caster.fighter_id == "blastoise")
-		var ult_name := _get_cinematic_ult_name(caster.fighter_id)
-		if is_cinematic:
-			_trigger_ult_cutin(caster, ult_name)
-			if caster.fighter_id == "charizard":
-				# BLUE FLARE OVERDRIVE: massive blue-fire plasma beam + 4 molten scorch craters
-				_spawn_beam(caster, target, origin, angle, {
-					"type": "FIRE", "vfx": "blast_burn", "hit_kind": "signature",
-					"damage": 58.0, "poise": 48.0, "max_len": 780.0, "expand_speed": 1100.0,
-					"width_start": 40.0, "width_end": 96.0, "life": 0.85,
-				})
-				var dir_c := Vector2(cos(angle), sin(angle))
-				for k in range(4):
-					arena.spawn_ground_decal(origin + dir_c * (130.0 + float(k) * 140.0), "scorch", 54.0, 11.0)
-				return
-			elif caster.fighter_id == "blastoise":
-				# TIDAL CATACLYSM: mega twin Hydro Cannon + 4 courtyard flood puddles
-				_spawn_beam(caster, target, origin, angle, {
-					"type": "WATER", "vfx": "hydro_cannon", "hit_kind": "signature",
-					"damage": 56.0, "poise": 48.0, "max_len": 760.0, "expand_speed": 1120.0,
-					"width_start": 38.0, "width_end": 92.0, "is_twin": true, "life": 0.85,
-				})
-				var dir_b := Vector2(cos(angle), sin(angle))
-				for k in range(4):
-					arena.spawn_ground_decal(origin + dir_b * (120.0 + float(k) * 140.0), "water_pool", 56.0, 12.0)
-				return
-			elif caster.fighter_id == "mewtwo":
-				# PSYCHIC SINGULARITY: pulls rival toward beam axis + massive Psystrike
-				if is_instance_valid(target) and target.hp > 0.0:
-					var pull := (origin + Vector2(cos(angle), sin(angle)) * 220.0 - target.global_position).normalized()
-					target.knockback_vel += pull * 130.0
-				_spawn_beam(caster, target, origin, angle, {
-					"type": "PSYCHIC", "vfx": "psystrike", "hit_kind": "signature",
-					"damage": 58.0, "poise": 52.0, "max_len": 780.0, "expand_speed": 1150.0,
-					"width_start": 38.0, "width_end": 90.0, "life": 0.84,
-				})
-				return
-			elif caster.fighter_id == "deoxys":
-				# COSMIC METEOR FALL: 3 sequenced orbital beams (-12°, 0°, +12°)
-				for deg_off: float in [-12.0, 0.0, 12.0]:
-					_spawn_beam(caster, target, origin, angle + deg_to_rad(deg_off), {
-						"type": "PSYCHIC", "vfx": "psycho_boost", "hit_kind": "signature",
-						"damage": 24.0, "poise": 20.0, "max_len": 740.0, "expand_speed": 1180.0,
-						"width_start": 24.0, "width_end": 58.0, "life": 0.78,
-					})
-				return
-
-		_spawn_beam(caster, target, origin, angle, {
-			"type": str(ult.get("type", "FIRE")),
-			"vfx": str(ult.get("vfx", "hydro_cannon")),
-			"hit_kind": "signature",
-			"damage": float(ult.get("damage", 45)) * (1.25 if is_cinematic else 1.0),
-			"poise": 46.0 if is_cinematic else 38.0,
-			"max_len": 740.0 if is_cinematic else 640.0,
-			"expand_speed": 1040.0 if is_twin else 920.0,
-			"width_start": 38.0 if is_cinematic else 32.0,
-			"width_end": 88.0 if is_cinematic else 74.0,
-			"is_twin": is_twin,
-			"life": 0.82 if is_cinematic else 0.72,
-		})
-
-func _spawn_projectile(caster: Fighter, target: Fighter, origin: Vector2, angle: float, cfg: Dictionary) -> void:
-	var pr := Projectile.new()
-	pr.setup(caster, target, arena, origin, angle, cfg)
-	pr.hit_resolved.connect(_on_hit_resolved)
-	pr.add_to_group("battle_fx")
-	add_child(pr)
-
-func _spawn_beam(caster: Fighter, target: Fighter, origin: Vector2, angle: float, cfg: Dictionary) -> void:
-	var bm := Beam.new()
-	bm.setup(caster, target, arena, origin, angle, cfg)
-	bm.hit_resolved.connect(_on_hit_resolved)
-	bm.clash_triggered.connect(_on_beam_clash_triggered)
-	bm.add_to_group("battle_fx")
-	add_child(bm)
+func _on_drain_healed(healed_f: Fighter, amt: float) -> void:
+	if is_instance_valid(healed_f):
+		_spawn_popup(healed_f.global_position + Vector2(0.0, -54.0), "+%d HP" % int(roundf(amt)), Color("#4ade80"))
+		SynthAudio.play_glint()
 
 func _on_rapid_spin_impact(attacker: Fighter, defender: Fighter, pos: Vector2) -> void:
 	var dir := (defender.global_position - attacker.global_position).normalized()
@@ -469,6 +368,7 @@ func _on_beam_clash_triggered(beam_a: Beam, beam_b: Beam) -> void:
 	player.combat_locked = true
 	boss.combat_locked = true
 	_show_player_callout("BEAM CLASH! MASH J / K / SPACE!", Color("#facc15"))
+	_emit_trainer_bark(false, "clash")
 
 func _on_beam_clash_finished(winner: Fighter, loser: Fighter, impact_pos: Vector2) -> void:
 	active_clash = null
@@ -489,19 +389,26 @@ func _on_hit_resolved(pos: Vector2, res: Dictionary, _move_type: String) -> void
 	if res.get("perfect_dodge", false):
 		_spawn_popup(pos, "SHADOW STEP!", Color("#38bdf8"))
 		return
+	if res.get("boulder_blocked", false):
+		_spawn_popup(pos, "BOULDER SHIELD!", Color("#e879f9"))
+		return
 	if res.get("bounced", false):
 		_spawn_popup(pos, "USE [K/SPC]!", Color("#facc15"))
 		return
 	if not res.get("hit", false):
 		return
 	var dmg := int(res.get("damage", 0))
+	if is_instance_valid(boss) and pos.distance_to(boss.global_position) < pos.distance_to(player.global_position) + 40.0:
+		_stats_dmg_dealt += float(dmg)
 	var col := Color("#facc15") if res.get("counter", false) else Color.WHITE
 	var txt := "%d!" % dmg if res.get("counter", false) else "%d" % dmg
 	_spawn_popup(pos, txt, col)
 	if res.get("counter", false):
+		_stats_counters += 1
 		_spawn_popup(pos + Vector2(0, -20), "COUNTER!", Color("#fbbf24"))
 	var react := str(res.get("reaction", ""))
 	if not react.is_empty():
+		_stats_reactions += 1
 		_spawn_popup(pos + Vector2(0, -38), react + "!", Color("#38bdf8"))
 	if res.get("poise_broken", false):
 		_spawn_popup(pos + Vector2(0, -54), "STAGGERED!", Color("#facc15"))
@@ -513,6 +420,7 @@ func _on_wall_splat(_f: Fighter, pos: Vector2) -> void:
 
 func _on_perfect_dodge(f: Fighter) -> void:
 	if f.is_player:
+		_stats_perfect_dodges += 1
 		_show_player_callout("SHADOW STEP! +25% COUNTER-CAST!", Color("#38bdf8"))
 		_trigger_shadow_step_slowmo()
 
@@ -537,28 +445,94 @@ func _get_cinematic_ult_name(f_id: String) -> String:
 		"deoxys": return "COSMIC METEOR FALL!"
 		"pikachu": return "VOLT OVERLOAD!"
 		"sceptile": return "FRENZY PLANT!"
+		"weavile": return "GLACIAL EXECUTION!"
+		"lucario": return "AURA STORM!"
+		"greninja": return "GIANT WATER SHURIKEN!"
+		"gengar": return "NIGHTMARE RIFT!"
+		"garchomp": return "DRACO METEOR!"
+		"tyranitar": return "DARK PULSE CANNON!"
+		"metagross": return "FLASH CANNON!"
+		"rayquaza": return "DRAGON ASCENT!"
+		"scizor": return "CRIMSON BLITZ!"
+		"infernape": return "FLARE BLITZ OVERDRIVE!"
 		_: return "ULTIMATE BURST!"
+
+func _on_aura_sense_countered(defender: Fighter, attacker: Fighter) -> void:
+	if not is_instance_valid(defender):
+		return
+	camera.add_zoom_pulse(0.055)
+	_dodge_flash_timer = 0.24
+	_spawn_popup(defender.global_position + Vector2(0.0, -58.0), "AURA SENSE!", Color("#38bdf8"))
+	if defender.is_player:
+		_show_player_callout("Lucario sensed it — AURA COUNTER!", Color("#38bdf8"))
+	else:
+		_show_enemy_callout(GameData.get_trainer(selected_rival_trainer).get("name", "Boss"), "Lucario, AURA COUNTER!", Color("#38bdf8"))
+
+	# Crisp 0.12s real-time micro-slow-mo on Aura Sense
+	Engine.time_scale = 0.28
+	get_tree().create_timer(0.12, true, false, true).timeout.connect(func() -> void:
+		if not get_tree().paused:
+			Engine.time_scale = 1.0
+	)
+
+	# Immediately launch a fast, piercing Aura Counter-Wave straight back at the attacker!
+	if is_instance_valid(attacker) and attacker.hp > 0.0:
+		var ang := (attacker.global_position - defender.global_position).angle()
+		var origin := defender.animator.get_cast_origin(defender.global_position, ang, "basic", "hands_palm")
+		var pr := Projectile.new()
+		pr.setup(defender, attacker, arena, origin, ang, {
+			"type": "FIGHTING",
+			"vfx": "wol_aura_sphere",
+			"hit_kind": "aura_counter",
+			"damage": 18.0,
+			"poise": 16.0,
+			"speed": 780.0,
+			"radius": 20.0,
+			"range": 620.0,
+			"pierce": true,
+			"homing": true,
+		})
+		pr.hit_resolved.connect(_on_hit_resolved)
+		pr.add_to_group("battle_fx")
+		add_child(pr)
+
+func _on_mega_evolved(f: Fighter) -> void:
+	var fd := GameData.get_fighter(f.fighter_id)
+	var m_name := str(fd.get("mega", {}).get("name", "MEGA EVOLVE"))
+	var m_col := Color.html(str(fd.get("mega", {}).get("aura", "#facc15")))
+	if f.is_player:
+		_show_player_callout("MEGA EVOLVE! %s!" % m_name.to_upper(), m_col)
+		_last_p_mood = ""
+	else:
+		var r_bark := str(GameData.get_trainer(selected_rival_trainer).get("barks", {}).get("mega", ""))
+		var b_msg := ("%s (%s!)" % [r_bark, m_name.to_upper()]) if not r_bark.is_empty() else ("MEGA EVOLVE! %s!" % m_name.to_upper())
+		_show_enemy_callout("BOSS", b_msg, m_col)
+		_last_b_mood = ""
+	if camera != null:
+		camera.focus_on_target(f, 0.38, 0.18)
 
 func _trigger_ult_cutin(caster: Fighter, ult_name: String) -> void:
 	var fd := GameData.get_fighter(caster.fighter_id)
 	var col := Color.html(str(fd.get("color", "#38bdf8")))
+	var elem_type := str(fd.get("ult", {}).get("type", fd.get("type", "FIRE")))
 	var tr_id := selected_player_trainer if caster.is_player else selected_rival_trainer
 	_ult_cutin_state = {
-		"timer": 0.62,
-		"max_timer": 0.62,
+		"timer": 0.68,
+		"max_timer": 0.68,
 		"name": ult_name,
 		"color": col,
-		"poke_tex": GameData.get_fighter_portrait_texture(caster.fighter_id, "angry"),
+		"poke_tex": GameData.get_fighter_portrait_texture(caster.fighter_id, "angry", caster.is_mega),
 		"trainer_tex": GameData.get_trainer_texture(tr_id),
 	}
-	arena.flare_braziers(col, 3.5)
+	arena.flare_braziers(col, 3.8)
+	caster.animator.start_ult_gather(0.62, elem_type)
 	SynthAudio.play_ult_cutin()
 	_slowmo_token += 1
 	var my_token := _slowmo_token
-	Engine.time_scale = 0.08
+	Engine.time_scale = 0.10
 	if camera != null:
-		camera.add_zoom_pulse(0.075)
-	var t := get_tree().create_timer(0.42, true, false, true)
+		camera.focus_on_target(caster, 0.60, 0.34)
+	var t := get_tree().create_timer(0.52, true, false, true)
 	t.timeout.connect(func() -> void:
 		if _slowmo_token == my_token:
 			Engine.time_scale = 1.0
@@ -627,8 +601,26 @@ func _on_hydro_spin(f: Fighter) -> void:
 
 func _on_spell_break(_boss: Fighter, breaker: Fighter) -> void:
 	if breaker.is_player:
+		_stats_spell_breaks += 1
 		_show_player_callout("SPELL-BREAK! +20% ULT!", Color("#facc15"))
 	camera.add_zoom_pulse(0.04)
+
+func _compute_arcade_rank(player_won: bool) -> String:
+	if not player_won:
+		return "C"
+	var score := 0
+	var hp_pct := (player.hp / maxf(1.0, player.max_hp)) if is_instance_valid(player) else 0.0
+	if hp_pct >= 0.55: score += 35
+	elif hp_pct >= 0.30: score += 20
+	else: score += 10
+	if _match_time <= 55.0: score += 25
+	elif _match_time <= 90.0: score += 15
+	score += mini(25, _stats_perfect_dodges * 8 + _stats_spell_breaks * 10)
+	score += mini(20, _stats_counters * 4 + _stats_reactions * 5)
+	if score >= 82: return "S"
+	if score >= 62: return "A"
+	if score >= 42: return "B"
+	return "C"
 
 func _on_fighter_ko(ko_fighter: Fighter) -> void:
 	in_battle = false
@@ -637,12 +629,21 @@ func _on_fighter_ko(ko_fighter: Fighter) -> void:
 	if is_instance_valid(boss):
 		boss.combat_locked = true
 	var player_won := not ko_fighter.is_player
-	result_title_lbl.text = "VICTORY!" if player_won else "DEFEATED..."
-	result_title_lbl.add_theme_color_override("font_color", Color("#4ade80") if player_won else Color("#f87171"))
-	result_sub_lbl.text = "%s defeated %s (%s Tier)" % [
+	var rank := _compute_arcade_rank(player_won)
+	result_title_lbl.text = ("VICTORY!  [RANK %s]" % rank) if player_won else "DEFEATED..."
+	result_title_lbl.add_theme_color_override("font_color", Color("#facc15") if (player_won and rank == "S") else (Color("#4ade80") if player_won else Color("#f87171")))
+	var mins := int(_match_time) / 60
+	var secs := int(_match_time) % 60
+	result_sub_lbl.text = "%s defeated %s (%s Tier)  •  Time %d:%02d\nDMG: %d  •  Dodges: %d  •  Counters: %d  •  Breaks: %d  •  Reactions: %d" % [
 		selected_player_id.capitalize() if player_won else selected_boss_id.capitalize(),
 		selected_boss_id.capitalize() if player_won else selected_player_id.capitalize(),
 		selected_tier.capitalize(),
+		mins, secs,
+		int(roundf(_stats_dmg_dealt)),
+		_stats_perfect_dodges,
+		_stats_counters,
+		_stats_spell_breaks,
+		_stats_reactions,
 	]
 	# Brief KO slow-mo + zoom-in so the player sees the full 1.15s KO faint animation before ResultPanel
 	_ko_token += 1
@@ -757,6 +758,8 @@ func _process(delta: float) -> void:
 			_floating_callouts.remove_at(i)
 
 	if in_battle and is_instance_valid(player) and is_instance_valid(boss):
+		if not player.combat_locked:
+			_match_time += delta
 		_sync_hud()
 	if _world_overlay != null:
 		_world_overlay.queue_redraw()
@@ -767,11 +770,11 @@ func _sync_hud() -> void:
 	var p_mood := player.get_portrait_mood()
 	if p_mood != _last_p_mood:
 		_last_p_mood = p_mood
-		p_portrait_rect.texture = GameData.get_fighter_portrait_texture(player.fighter_id, p_mood)
+		p_portrait_rect.texture = GameData.get_fighter_portrait_texture(player.fighter_id, p_mood, player.is_mega)
 	var b_mood := boss.get_portrait_mood()
 	if b_mood != _last_b_mood:
 		_last_b_mood = b_mood
-		b_portrait_rect.texture = GameData.get_fighter_portrait_texture(boss.fighter_id, b_mood)
+		b_portrait_rect.texture = GameData.get_fighter_portrait_texture(boss.fighter_id, b_mood, boss.is_mega)
 	p_name_lbl.text = "%s%s" % [str(p_fd.get("name", "")), " (MEGA)" if player.is_mega else ""]
 	p_hp_bar.max_value = player.max_hp
 	p_hp_bar.value = player.hp
@@ -783,8 +786,31 @@ func _sync_hud() -> void:
 	b_poise_bar.max_value = boss.max_poise
 	b_poise_bar.value = boss.poise
 
+	# Low-HP Trainer Barks & Clutch Overdrive (<= 40% HP on both sides!)
+	if not _p_low_bark_done and player.hp > 0.0 and player.hp <= player.max_hp * 0.35:
+		_p_low_bark_done = true
+		_emit_trainer_bark(true, "low_hp")
+	if not _b_low_bark_done and boss.hp > 0.0 and boss.hp <= boss.max_hp * 0.35:
+		_b_low_bark_done = true
+		_emit_trainer_bark(false, "low_hp")
+	if not _clutch_triggered and player.hp > 0.0 and boss.hp > 0.0 and player.hp <= player.max_hp * 0.40 and boss.hp <= boss.max_hp * 0.40:
+		_clutch_triggered = true
+		player.clutch_overdrive = true
+		boss.clutch_overdrive = true
+		arena.flare_braziers(Color("#facc15"), 8.0)
+		SynthAudio.play_ult_cutin()
+		_spawn_popup((player.global_position + boss.global_position) * 0.5 + Vector2(0.0, -70.0), "⚡ CLUTCH OVERDRIVE! +25% ULT!", Color("#facc15"))
+
 	var cd_k := "RDY" if player.cd_standard <= 0.0 else "%.1fs" % player.cd_standard
-	var cd_sh := "RDY" if player.dash_cd <= 0.0 else "%.1fs" % player.dash_cd
+	if is_instance_valid(player.active_psychic_boulders) and player.active_psychic_boulders.get_orbiting_count() > 0:
+		cd_k = "%d ORBIT [K:HURL]" % player.active_psychic_boulders.get_orbiting_count()
+	var cd_sh := ""
+	if player.dash_max_charges > 1:
+		cd_sh = "%d/%d" % [player.dash_charges, player.dash_max_charges]
+		if player.dash_charges < player.dash_max_charges:
+			cd_sh += " (%.1fs)" % player.dash_cd
+	else:
+		cd_sh = "RDY" if player.dash_charges > 0 else "%.1fs" % player.dash_cd
 	var cd_sp := "CHARGED!" if player.ult_charge >= 100.0 else ("RDY" if player.cd_signature <= 0.0 else "%.1fs" % player.cd_signature)
 	action_bar_lbl.text = "[J] %s  |  [K] %s: %s  |  [Shift] %s: %s  |  [Space] %s: %s" % [
 		str(p_fd.get("move1", {}).get("name", "Basic")),
@@ -809,11 +835,12 @@ func _sync_hud() -> void:
 	countdown_lbl.visible = not banner.is_empty()
 	countdown_lbl.text = banner
 
-	# Sea of Stars Spell-Break Badge over Boss (converted to screen coordinates for dynamic camera)
+	# Sea of Stars Spell-Break Badge over Boss (converted to screen coordinates for dynamic camera & multi-res)
 	spell_break_lbl.visible = boss.is_spell_break_channeling
 	if spell_break_lbl.visible:
+		var vp_sz := get_viewport_rect().size
 		var screen_p := get_viewport().get_canvas_transform() * (boss.global_position + Vector2(0.0, -108.0))
-		spell_break_lbl.position = Vector2(clampf(screen_p.x - 88.0, 12.0, 1090.0), clampf(screen_p.y, 82.0, 680.0))
+		spell_break_lbl.position = Vector2(clampf(screen_p.x - 88.0, 12.0, vp_sz.x - 190.0), clampf(screen_p.y, 82.0, vp_sz.y - 90.0))
 
 func _draw_world_overlay() -> void:
 	# Subtle aiming reticle only when player is actively mouse-aiming (gold inside ±18° soft-lock cone)

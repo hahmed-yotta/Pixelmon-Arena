@@ -38,6 +38,12 @@ var ko_active: bool = false
 var ko_timer: float = 0.0
 var ko_dir: float = 1.0
 
+# Ultimate elemental pull-in / pillar VFX & Mega Evolution burst ring (ticked in real-time)
+var ult_gather_timer: float = 0.0
+var ult_gather_max: float = 0.58
+var ult_gather_type: String = "FIRE"
+var mega_burst_timer: float = 0.0
+
 var sprite: Sprite2D
 var _cur_meta: Dictionary = {}
 var _cur_tex: Texture2D = null
@@ -98,7 +104,16 @@ func set_cast_sync(active: bool, progress: float = 0.0) -> void:
 
 func apply_cast_impulse(squash: Vector2, offset_vec: Vector2) -> void:
 	cast_squash = squash
-	cast_offset = offset_vec
+	cast_offset = offset_vec.limit_length(8.0)
+
+func start_ult_gather(duration: float, elem_type: String) -> void:
+	ult_gather_timer = maxf(0.15, duration)
+	ult_gather_max = ult_gather_timer
+	ult_gather_type = elem_type
+
+func trigger_mega_burst() -> void:
+	mega_burst_timer = 0.65
+	trigger_cancel_flash()
 
 func start_cast_rune(duration: float, color: Color) -> void:
 	cast_rune_timer = maxf(0.10, duration)
@@ -142,40 +157,87 @@ static func angle_to_pmd_row(angle_rad: float) -> int:
 	return 7
 
 func get_sprite_foot_frac() -> float:
-	var fd := GameData.get_fighter(fighter_id)
-	if fd.has("foot_fracs"):
-		var fracs: Dictionary = fd["foot_fracs"]
-		return float(fracs.get(anim_state, fracs.get("Idle", 0.16)))
-	return 0.38
+	if _cur_tex != null:
+		return GameData.get_sheet_foot_frac(_cur_tex, _cur_fw, _cur_fh)
+	return 0.36
 
 func get_hitbox_info() -> Dictionary:
 	var lore_sc := GameData.get_lore_scale(fighter_id, is_mega) * depth_scale
 	var fly_lift := 14.0 if is_dashing and is_flying else (10.0 if is_flying else 0.0)
 	var idle_meta := GameData.get_pmd_anim_meta(dex, "Idle", is_mega, forme)
+	var frame_w := int(idle_meta.get("fw", _cur_fw))
 	var frame_h := float(idle_meta.get("fh", _cur_fh))
-	var vis_h := frame_h * BASE_SPRITE_SCALE * lore_sc
+	var idle_tex := GameData.get_cached_texture(str(idle_meta.get("file", "")))
+	var bounds := GameData.get_sheet_opaque_bounds(idle_tex, frame_w, int(frame_h)) if idle_tex != null else { "top_frac": 0.14, "bottom_frac": 0.86, "body_frac": 0.72 }
+	var full_vis_h := frame_h * BASE_SPRITE_SCALE * lore_sc
+	var body_h := clampf(full_vis_h * float(bounds["body_frac"]), 46.0, 155.0)
 	var foot_y := 5.0 - fly_lift
-	var foot_frac := get_sprite_foot_frac()
-	var cy := foot_y - vis_h * foot_frac
-	var r := clampf(roundf(vis_h * 0.28), 20.0, 54.0)
-	return { "offset": Vector2(0.0, cy), "r": r, "foot_y": foot_y, "vis_h": vis_h }
+	var cy := foot_y - body_h * 0.46
+	var r := clampf(roundf(body_h * 0.34), 22.0, 52.0)
+	return { "offset": Vector2(0.0, cy), "r": r, "foot_y": foot_y, "vis_h": body_h }
 
-func get_cast_origin(world_pos: Vector2, ang: float, kind: String = "basic") -> Vector2:
+func get_cast_origin(world_pos: Vector2, ang: float, kind: String = "basic", anchor: String = "") -> Vector2:
 	var hb := get_hitbox_info()
 	var fd := GameData.get_fighter(fighter_id)
 	var co: Dictionary = fd.get("cast_origin", { "basic_h": 0.50, "beam_h": 0.54, "fwd": 22 })
-	var is_beam := (kind == "ult" or kind == "beam" or kind == "cone")
-	var h_frac := float(co.get("beam_h", 0.54)) if is_beam else float(co.get("basic_h", 0.50))
-	var fwd := float(co.get("fwd", 22.0))
 	var dir := Vector2(cos(ang), sin(ang))
-	return Vector2(
-		world_pos.x + dir.x * fwd,
-		world_pos.y + float(hb["foot_y"]) - float(hb["vis_h"]) * h_frac + dir.y * 10.0
-	)
+	var eff_anchor := anchor
+	if eff_anchor.is_empty():
+		eff_anchor = str(co.get("default_anchor", ""))
+	match eff_anchor:
+		"body_aura":
+			# Centered on the Pokemon's body (e.g., Pikachu Thunderbolt/Thunder, Mewtwo Psychic pulse)
+			return Vector2(
+				world_pos.x,
+				world_pos.y + float(hb["foot_y"]) - float(hb["vis_h"]) * 0.42
+			)
+		"mouth":
+			# Upper-front mouth origin along facing vector (e.g., Charizard Flamethrower / Ember)
+			var mh := float(co.get("beam_h", 0.64))
+			var mfwd := float(co.get("fwd", 26.0))
+			return Vector2(
+				world_pos.x + dir.x * mfwd,
+				world_pos.y + float(hb["foot_y"]) - float(hb["vis_h"]) * mh + dir.y * 10.0
+			)
+		"twin_cannons":
+			# Upper shoulder-cannon origin (e.g., Blastoise Hydro Pump / Hydro Cannon)
+			var ch := float(co.get("beam_h", 0.58))
+			var cfwd := float(co.get("fwd", 22.0))
+			return Vector2(
+				world_pos.x + dir.x * cfwd,
+				world_pos.y + float(hb["foot_y"]) - float(hb["vis_h"]) * ch + dir.y * 8.0
+			)
+		"hands_palm":
+			# Mid-body forward palm/blade origin (Mewtwo, Deoxys, Sceptile)
+			var ph := float(co.get("basic_h", 0.52))
+			var pfwd := float(co.get("fwd", 24.0))
+			return Vector2(
+				world_pos.x + dir.x * pfwd,
+				world_pos.y + float(hb["foot_y"]) - float(hb["vis_h"]) * ph + dir.y * 10.0
+			)
+		"ground_erupt", "sky_strike":
+			# Anchor near the ground/body center while strike erupts at target
+			return Vector2(
+				world_pos.x + dir.x * 14.0,
+				world_pos.y + float(hb["foot_y"]) - float(hb["vis_h"]) * 0.36
+			)
+		_:
+			var is_beam := (kind == "ult" or kind == "beam" or kind == "cone")
+			var h_frac := float(co.get("beam_h", 0.54)) if is_beam else float(co.get("basic_h", 0.50))
+			var fwd := float(co.get("fwd", 22.0))
+			return Vector2(
+				world_pos.x + dir.x * fwd,
+				world_pos.y + float(hb["foot_y"]) - float(hb["vis_h"]) * h_frac + dir.y * 10.0
+			)
 
 func _process(delta: float) -> void:
+	var real_dt := delta / maxf(0.05, Engine.time_scale)
 	if ko_active:
-		ko_timer += delta / maxf(0.05, Engine.time_scale)
+		ko_timer += real_dt
+	if ult_gather_timer > 0.0:
+		ult_gather_timer = maxf(0.0, ult_gather_timer - real_dt)
+	if mega_burst_timer > 0.0:
+		mega_burst_timer = maxf(0.0, mega_burst_timer - real_dt)
 	if cancel_flash_timer > 0.0:
 		cancel_flash_timer = maxf(0.0, cancel_flash_timer - delta)
 	if hit_flash_timer > 0.0:
@@ -190,7 +252,7 @@ func _process(delta: float) -> void:
 
 	# Advance animation timer (heavy tanks walk with deliberate stomp cadence)
 	var speed_mult := 1.0
-	if anim_state == "Attack":
+	if anim_state == "Attack" or anim_state == "Shoot" or anim_state == "SpAttack":
 		speed_mult = 1.45
 	elif anim_state == "Walk":
 		speed_mult = 0.82 if is_heavy else 1.28
@@ -203,7 +265,7 @@ func _update_sprite_transform() -> void:
 	if sprite == null or _cur_tex == null:
 		return
 	var frame_idx := 0
-	if cast_sync_active and (anim_state == "Attack" or anim_state == "Charge"):
+	if cast_sync_active and (anim_state == "Attack" or anim_state == "Shoot" or anim_state == "SpAttack" or anim_state == "Charge"):
 		frame_idx = clampi(int(floor(cast_sync_progress * float(_cur_cols))), 0, maxi(0, _cur_cols - 1))
 	else:
 		var durations: Array = _cur_meta.get("durations", [6])
@@ -332,6 +394,80 @@ func _draw() -> void:
 	if cancel_flash_timer > 0.0:
 		var t := 1.0 - (cancel_flash_timer / 0.18)
 		draw_arc(Vector2(0, 4), 20.0 + t * 26.0, 0.0, TAU, 24, Color("#fef08a", (1.0 - t) * 0.9), 3.0)
+
+	# Mega Evolution Prism Burst Ring
+	if mega_burst_timer > 0.0:
+		var mt := 1.0 - (mega_burst_timer / 0.65)
+		var ma := 1.0 - mt
+		var m_rad := lerpf(16.0, 118.0, mt)
+		draw_arc(Vector2(0.0, -24.0), m_rad, 0.0, TAU, 32, Color("#f472b6", 0.90 * ma), 4.5)
+		draw_arc(Vector2(0.0, -24.0), m_rad * 0.76, 0.0, TAU, 28, Color("#38bdf8", 0.85 * ma), 3.2)
+		draw_arc(Vector2(0.0, -24.0), m_rad * 0.52, 0.0, TAU, 24, Color("#fde047", 0.95 * ma), 2.5)
+
+	# Bespoke Elemental Ultimate Gather VFX (runs smoothly during slow-motion camera zoom!)
+	if ult_gather_timer > 0.0:
+		var prog := 1.0 - clampf(ult_gather_timer / maxf(0.05, ult_gather_max), 0.0, 1.0)
+		var fade := clampf(ult_gather_timer / 0.12, 0.0, 1.0)
+		var center := Vector2(0.0, -28.0)
+		match ult_gather_type:
+			"FIRE":
+				# Spiraling crimson/blue fire ribbons & ember streaks pulling inward into Charizard
+				var c_outer := Color("#38bdf8") if is_mega else Color("#f97316")
+				var c_inner := Color("#e0f2fe") if is_mega else Color("#fef08a")
+				for i in range(6):
+					var base_a := prog * 11.0 + float(i) * (TAU / 6.0)
+					var pts := PackedVector2Array()
+					for s in range(7):
+						var frac := float(s) / 6.0
+						var r_sp := lerpf(124.0 * (1.0 - prog * 0.55), 14.0, frac)
+						var ang := base_a + frac * 1.45
+						pts.append(center + Vector2(cos(ang) * r_sp, sin(ang) * r_sp * 0.65))
+					draw_polyline(pts, Color(c_outer.r, c_outer.g, c_outer.b, 0.88 * fade), 3.6)
+					draw_circle(pts[0], 4.5, Color(c_inner.r, c_inner.g, c_inner.b, 0.92 * fade))
+			"WATER":
+				# 5 erupting turquoise water pillars rising around Blastoise + inward foam droplets
+				for i in range(5):
+					var pa := (float(i) / 5.0) * TAU + prog * 1.6
+					var px := cos(pa) * 66.0
+					var py := 6.0 + sin(pa) * 26.0
+					var h_pil := lerpf(18.0, 118.0, sin(clampf(prog * 1.25, 0.0, 1.0) * PI * 0.5))
+					var w_pil := lerpf(18.0, 10.0, prog * 0.4)
+					draw_rect(Rect2(px - w_pil * 0.5, py - h_pil, w_pil, h_pil), Color("#0ea5e9", 0.68 * fade))
+					draw_rect(Rect2(px - w_pil * 0.22, py - h_pil, w_pil * 0.44, h_pil), Color("#e0f2fe", 0.85 * fade))
+					_draw_ellipse(Vector2(px, py), w_pil * 0.8, 5.5, Color("#bae6fd", 0.75 * fade), 12)
+				for k in range(8):
+					var da := prog * 8.0 + float(k) * (TAU / 8.0)
+					var dr := lerpf(110.0, 12.0, prog)
+					draw_circle(center + Vector2(cos(da) * dr, sin(da) * dr * 0.7), 3.5, Color("#f0f9ff", 0.90 * fade))
+			"ELECTRIC":
+				# Crackling golden lightning bolts converging on Pikachu
+				for i in range(6):
+					var la := prog * 9.0 + float(i) * (TAU / 6.0)
+					var p0 := center + Vector2(cos(la) * 116.0, sin(la) * 86.0)
+					var p1 := center.lerp(p0, 0.62) + Vector2(sin(prog * 40.0 + float(i)) * 14.0, cos(prog * 35.0 + float(i)) * 10.0)
+					var p2 := center.lerp(p0, 0.28) + Vector2(-sin(prog * 44.0 + float(i)) * 10.0, sin(prog * 38.0) * 8.0)
+					draw_polyline(PackedVector2Array([p0, p1, p2, center]), Color("#facc15", 0.92 * fade), 3.2)
+					draw_polyline(PackedVector2Array([p0, p1, p2, center]), Color("#fefce8", 0.90 * fade), 1.4)
+			"GRASS":
+				# Swirling emerald leaf vortex pulling inward into Sceptile
+				for i in range(8):
+					var ga := prog * 10.0 + float(i) * (TAU / 8.0)
+					var gr := lerpf(118.0, 14.0, prog)
+					var gp := center + Vector2(cos(ga) * gr, sin(ga) * gr * 0.65)
+					var dir_g := Vector2(-sin(ga), cos(ga) * 0.65).normalized()
+					var perp_g := Vector2(-dir_g.y, dir_g.x)
+					var leaf := PackedVector2Array([gp + dir_g * 9.0, gp + perp_g * 4.5, gp - dir_g * 9.0, gp - perp_g * 4.5])
+					draw_colored_polygon(leaf, Color("#22c55e", 0.92 * fade))
+					draw_circle(gp, 2.5, Color("#dcfce7", 0.90 * fade))
+			_:
+				# Contracting magenta/violet telekinetic rings + cosmic shards (Mewtwo / Deoxys)
+				for i in range(3):
+					var rr := lerpf(126.0 - float(i) * 24.0, 16.0, prog)
+					draw_arc(center, maxf(10.0, rr), 0.0, TAU, 28, Color("#e879f9", 0.85 * fade), 3.0)
+				for k in range(8):
+					var ca := prog * 9.5 + float(k) * (TAU / 8.0)
+					var cr := lerpf(115.0, 12.0, prog)
+					draw_circle(center + Vector2(cos(ca) * cr, sin(ca) * cr * 0.72), 4.0, Color("#f0abfc", 0.92 * fade))
 
 	# KO Faint Sequence VFX: dizzy stars during collapse + crimson-white Pokéball recall beam
 	if ko_active:

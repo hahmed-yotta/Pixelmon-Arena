@@ -15,6 +15,8 @@ signal spell_break_triggered(boss: Fighter, breaker: Fighter)
 signal hydro_spin_triggered(fighter: Fighter)
 signal rapid_spin_impact(attacker: Fighter, defender: Fighter, pos: Vector2)
 signal wall_splat_triggered(fighter: Fighter, pos: Vector2)
+signal mega_evolved(fighter: Fighter)
+signal aura_sense_countered(defender: Fighter, attacker: Fighter)
 
 @export var fighter_id: String = "blastoise"
 @export var is_player: bool = true
@@ -52,6 +54,8 @@ var knockback_vel: Vector2 = Vector2.ZERO
 # Cooldowns & Gauges
 var dash_cd: float = 0.0
 var dash_max_cd: float = 1.55
+var dash_charges: int = 1
+var dash_max_charges: int = 1
 var dash_iframes: float = 0.0
 var dash_dir: Vector2 = Vector2.RIGHT
 var cd_basic: float = 0.0
@@ -60,6 +64,12 @@ var cd_signature: float = 0.0
 var ult_charge: float = 0.0
 var ult_grace_timer: float = 0.0
 var counter_cast_timer: float = 0.0
+var aura_sense_cd: float = 0.0
+var aura_sense_flash_timer: float = 0.0
+var sand_veil_timer: float = 0.0
+var clutch_overdrive: bool = false
+var cd_mult: float = 1.0
+var active_psychic_boulders: PsychicBoulders = null
 
 # Blastoise Hydro Spin & Rapid Spin Ram
 var hydro_pump_window: float = 0.0
@@ -124,20 +134,28 @@ func load_fighter(f_id: String, mega: bool = false) -> void:
 	fighter_id = f_id
 	is_mega = mega
 	var fd := GameData.get_fighter(f_id)
-	var mult := 2.45 if not is_player else 1.45
-	max_hp = roundf(float(fd.get("hp", 128)) * mult)
+	var eff := GameData.get_effective_stats(f_id, is_mega)
+	var role_mult := 1.70 if not is_player else 1.0
+	max_hp = roundf((90.0 + float(eff["hp"]) * 1.15) * role_mult * float(eff.get("balance_hp_mult", 1.0)))
 	hp = max_hp
 	max_poise = 100.0
 	poise = max_poise
-	base_speed = float(fd.get("speed", 230))
 	is_heavy = bool(fd.get("is_heavy", false))
 	is_flying = bool(fd.get("is_flying", false))
-	dash_max_cd = float(fd.get("dash_cd", 1.45))
+	var raw_spd := clampf(145.0 + float(eff["spe"]) * 1.12, 130.0, 295.0)
+	base_speed = raw_spd * (0.78 if is_heavy else 1.0)
+	cd_mult = float(eff.get("cd_mult", 1.0))
+	dash_max_cd = float(fd.get("dash_cd", 1.45)) * clampf(cd_mult, 0.85, 1.15)
+	dash_max_charges = maxi(1, int(fd.get("dash_charges", 1)))
+	dash_charges = dash_max_charges
 	ult_charge = 0.0
 	cd_basic = 0.0
 	cd_standard = 0.0
 	cd_signature = 0.0
 	dash_cd = 0.0
+	sand_veil_timer = 0.0
+	clutch_overdrive = false
+	active_psychic_boulders = null
 	primed_element = ""
 	primed_timer = 0.0
 	mist_boost_timer = 0.0
@@ -209,10 +227,41 @@ func _unhandled_input(event: InputEvent) -> void:
 func is_mouse_aim_active() -> bool:
 	return _mouse_aim_timer > 0.0
 
+func spawn_melee_afterimage(tint: Color) -> void:
+	_spawn_afterimage(global_position, 0.22, Color(tint.r, tint.g, tint.b, 0.58))
+
+func on_psychic_boulders_spent(_owner: Fighter) -> void:
+	var fd := GameData.get_fighter(fighter_id)
+	cd_standard = float(fd.get("move2", {}).get("cd", 6.2)) * cd_mult * (0.88 if trainer_id == "blue" else 1.0)
+	active_psychic_boulders = null
+
 func toggle_mega() -> void:
-	is_mega = not is_mega
-	animator.setup(fighter_id, is_mega)
+	if not is_mega:
+		trigger_mega_evolution()
+	else:
+		is_mega = false
+		var eff := GameData.get_effective_stats(fighter_id, false)
+		var raw_spd := clampf(145.0 + float(eff["spe"]) * 1.12, 130.0, 295.0)
+		base_speed = raw_spd * (0.78 if is_heavy else 1.0) * (1.10 if trainer_id == "gold" else 1.0)
+		cd_mult = float(eff.get("cd_mult", 1.0))
+		animator.setup(fighter_id, false)
+		_sync_hurtbox()
+
+func trigger_mega_evolution() -> void:
+	if is_mega:
+		return
+	is_mega = true
+	var eff := GameData.get_effective_stats(fighter_id, true)
+	var raw_spd := clampf(145.0 + float(eff["spe"]) * 1.12, 130.0, 295.0)
+	base_speed = raw_spd * (0.78 if is_heavy else 1.0) * (1.10 if trainer_id == "gold" else 1.0) * 1.05
+	cd_mult = float(eff.get("cd_mult", 1.0))
+	portrait_mood = "angry"
+	portrait_mood_timer = 1.0
+	animator.setup(fighter_id, true)
+	animator.trigger_mega_burst()
 	_sync_hurtbox()
+	SynthAudio.play_spell_break()
+	mega_evolved.emit(self)
 
 func _sync_hurtbox() -> void:
 	var hb := animator.get_hitbox_info()
@@ -225,17 +274,39 @@ func add_ult_charge(amount: float) -> void:
 	if amount <= 0.0:
 		return
 	var mult := 1.15 if (trainer_id == "ash" or trainer_id == "zinnia") else 1.0
+	if clutch_overdrive:
+		mult *= 1.25
 	ult_charge = minf(100.0, ult_charge + amount * mult)
 	ult_grace_timer = 1.45
 	if is_player and ult_charge >= 100.0 and not is_mega:
-		# Auto-Mega at 100% gauge!
-		is_mega = true
-		animator.setup(fighter_id, true)
-		animator.trigger_cancel_flash()
-		SynthAudio.play_spell_break()
+		trigger_mega_evolution()
+
+func try_aura_sense_counter(attacker: Fighter) -> bool:
+	if fighter_id != "lucario" or aura_sense_cd > 0.0 or hp <= 0.0 or is_boss_staggered:
+		return false
+	aura_sense_cd = 4.5 if is_mega else 6.0
+	aura_sense_flash_timer = 0.36
+	portrait_mood = "angry"
+	portrait_mood_timer = 0.85
+	if is_instance_valid(attacker):
+		var to_atk := attacker.global_position - global_position
+		if to_atk.length_squared() > 1.0:
+			face_angle = to_atk.angle()
+	animator.set_anim("SpAttack", true)
+	animator.trigger_cancel_flash()
+	trigger_release_glint()
+	add_ult_charge(12.0)
+	SynthAudio.play_dodge(true)
+	aura_sense_countered.emit(self, attacker)
+	return true
 
 func trigger_perfect_dodge() -> void:
-	dash_cd *= 0.50
+	if dash_charges < dash_max_charges:
+		dash_charges = mini(dash_max_charges, dash_charges + 1)
+		if dash_charges >= dash_max_charges:
+			dash_cd = 0.0
+	else:
+		dash_cd *= 0.50
 	counter_cast_timer = 2.6
 	portrait_mood = "angry"
 	portrait_mood_timer = 0.65
@@ -339,12 +410,24 @@ func _physics_process(delta: float) -> void:
 		return
 
 	# Tick timers
-	dash_cd = maxf(0.0, dash_cd - delta)
+	if dash_charges < dash_max_charges:
+		dash_cd = maxf(0.0, dash_cd - delta)
+		if dash_cd <= 0.0:
+			dash_charges += 1
+			if dash_charges < dash_max_charges:
+				dash_cd = dash_max_cd
+	else:
+		dash_cd = 0.0
 	dash_iframes = maxf(0.0, dash_iframes - delta)
 	cd_basic = maxf(0.0, cd_basic - delta)
 	cd_standard = maxf(0.0, cd_standard - delta)
 	cd_signature = maxf(0.0, cd_signature - delta)
 	counter_cast_timer = maxf(0.0, counter_cast_timer - delta)
+	aura_sense_cd = maxf(0.0, aura_sense_cd - delta)
+	aura_sense_flash_timer = maxf(0.0, aura_sense_flash_timer - delta)
+	sand_veil_timer = maxf(0.0, sand_veil_timer - delta)
+	if fighter_id == "metagross":
+		frost_slow_timer = 0.0 # Clear Body: immune to Frostbite slow!
 	hydro_pump_window = maxf(0.0, hydro_pump_window - delta)
 	hydro_spin_cd = maxf(0.0, hydro_spin_cd - delta)
 	reflect_barrier_timer = maxf(0.0, reflect_barrier_timer - delta)
@@ -469,6 +552,10 @@ func _try_basic() -> void:
 	fsm.begin_startup(frame_key, { "kind": "basic", "step": step, "angle": ang })
 
 func _try_standard() -> void:
+	# Mewtwo Psychic Boulders: pressing [K] again while boulders orbit hurls the next boulder immediately!
+	if is_instance_valid(active_psychic_boulders) and active_psychic_boulders.get_orbiting_count() > 0:
+		active_psychic_boulders.hurl_next_boulder(rival)
+		return
 	if not fsm.can_cast("move2"):
 		if fsm.phase == FrameStateMachine.Phase.RECOVERY and fsm.state_timer <= 0.18:
 			fsm.buffer_input("move2")
@@ -497,7 +584,7 @@ func _try_signature() -> void:
 	fsm.begin_startup("signature", { "kind": "ult", "angle": ang, "charged": is_charged })
 
 func _try_dash() -> void:
-	if dash_cd > 0.0:
+	if dash_charges <= 0:
 		return
 	var fd := GameData.get_fighter(fighter_id)
 	var dur := float(fd.get("dash_iframes", 0.25))
@@ -506,7 +593,9 @@ func _try_dash() -> void:
 	var inp := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	dash_dir = inp.normalized() if inp.length_squared() > 0.01 else Vector2(cos(face_angle), sin(face_angle))
 	face_angle = dash_dir.angle()
-	dash_cd = dash_max_cd
+	dash_charges -= 1
+	if dash_cd <= 0.0:
+		dash_cd = dash_max_cd
 	dash_iframes = dur
 	sprint_timer = 0.0
 	is_sprinting = false
@@ -620,8 +709,19 @@ func _handle_player_movement(delta: float) -> void:
 				arena.spawn_puddle_ripple(global_position + Vector2(0, 5))
 			SynthAudio.play_step(is_heavy)
 
+func _get_move_dict_for_key(move_key: String) -> Dictionary:
+	var fd := GameData.get_fighter(fighter_id)
+	if move_key == "standard":
+		return fd.get("move2", {})
+	elif move_key == "signature" or move_key == "signature_ult":
+		return fd.get("ult", {})
+	return fd.get("move1", {})
+
 func _on_cast_started(move_key: String, _payload: Dictionary) -> void:
-	var anim_name := "Charge" if (move_key == "standard" or move_key == "signature") else "Attack"
+	var mv := _get_move_dict_for_key(move_key)
+	var is_melee := bool(mv.get("is_melee", false))
+	var release_anim := "Attack" if is_melee else "Shoot"
+	var anim_name := "Charge" if ((move_key == "standard" or move_key == "signature") and not is_melee) else release_anim
 	animator.set_anim(anim_name, true)
 	portrait_mood = "angry"
 	portrait_mood_timer = 0.55
@@ -631,29 +731,45 @@ func _on_cast_started(move_key: String, _payload: Dictionary) -> void:
 
 func _on_cast_fired(move_key: String, payload: Dictionary) -> void:
 	var fd := GameData.get_fighter(fighter_id)
+	var mv := _get_move_dict_for_key(move_key)
+	var is_melee := bool(mv.get("is_melee", false))
+	var release_anim := "Attack" if is_melee else "Shoot"
+	var origin_anchor := str(mv.get("origin_anchor", ""))
 	portrait_mood = "angry"
 	portrait_mood_timer = 0.70 if move_key == "signature" else 0.45
 	if move_key.begins_with("basic"):
-		cd_basic = float(fd.get("move1", {}).get("cd", 0.34))
+		var b_cd := float(fd.get("move1", {}).get("cd", 0.34)) * cd_mult
+		if fighter_id == "infernape" and hp <= max_hp * 0.40:
+			b_cd *= 0.85 # Blaze + Iron Fist rapid cadence below 40% HP
+		cd_basic = b_cd
+		animator.set_anim(release_anim, true)
 		SynthAudio.play_cast(false)
 	elif move_key == "standard":
-		cd_standard = float(fd.get("move2", {}).get("cd", 5.0)) * (0.88 if trainer_id == "blue" else 1.0)
+		var arch := str(mv.get("archetype", ""))
+		if arch != "psychic_boulders":
+			cd_standard = float(fd.get("move2", {}).get("cd", 5.0)) * cd_mult * (0.88 if trainer_id == "blue" else 1.0)
 		if fighter_id == "blastoise":
 			hydro_pump_window = 1.65 # Enables HYDRO SPIN! if followed by Rapid Spin
-		animator.set_anim("Attack", true)
+		animator.set_anim(release_anim, true)
 		trigger_release_glint()
 		SynthAudio.play_beam()
 	elif move_key == "signature":
-		cd_signature = float(fd.get("ult", {}).get("cd", 8.5))
-		animator.set_anim("Attack", true)
+		cd_signature = float(fd.get("ult", {}).get("cd", 8.5)) * cd_mult
+		animator.set_anim(release_anim, true)
 		trigger_release_glint()
 		SynthAudio.play_beam()
 		if arena != null:
 			arena.flare_braziers(Color.html(str(fd.get("color", "#38bdf8"))), 2.8)
 
 	var ang := float(payload.get("angle", face_angle))
+	var kind := str(payload.get("kind", "basic"))
+	var origin := animator.get_cast_origin(global_position, ang, kind, origin_anchor)
 	if is_player and _mouse_aim_timer <= 0.0 and is_instance_valid(rival) and rival.hp > 0.0:
-		ang = get_aim_angle()
+		var rhb := rival.animator.get_hitbox_info()
+		var t_center := rival.global_position + Vector2(rhb["offset"])
+		ang = (t_center - origin).angle()
+		origin = animator.get_cast_origin(global_position, ang, kind, origin_anchor)
+		ang = (t_center - origin).angle()
 	face_angle = ang
 	var dir := Vector2(cos(ang), sin(ang))
 	if move_key == "signature":
@@ -662,8 +778,6 @@ func _on_cast_fired(move_key: String, payload: Dictionary) -> void:
 		animator.apply_cast_impulse(Vector2(0.88, 1.14), -dir * 9.5)
 	else:
 		animator.apply_cast_impulse(Vector2(1.14, 0.90), dir * 7.5)
-	var kind := str(payload.get("kind", "basic"))
-	var origin := animator.get_cast_origin(global_position, ang, kind)
 	if camera != null:
 		var shake := 5.5 if move_key == "signature" else (3.5 if move_key == "standard" else 1.8)
 		camera.add_attack_shake(dir, shake, 0.12)
@@ -715,6 +829,16 @@ func _draw() -> void:
 		var font := ThemeDB.fallback_font
 		draw_string(font, tag_pos + Vector2(-46.0, 1.0), "COUNTER +25%", HORIZONTAL_ALIGNMENT_CENTER, 92, 12, Color(0.0, 0.0, 0.0, 0.85))
 		draw_string(font, tag_pos + Vector2(-46.0, 0.0), "COUNTER +25%", HORIZONTAL_ALIGNMENT_CENTER, 92, 12, Color("#fde047", 0.98))
+
+	# Lucario Aura Sense passive indicator (subtle pulsing azure ring when armed + counter shockwave)
+	if fighter_id == "lucario" and hp > 0.0:
+		if aura_sense_cd <= 0.0:
+			var ap := 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.008)
+			draw_arc(Vector2(0.0, 2.0), 30.0 + ap * 4.0, 0.0, TAU, 24, Color("#38bdf8", 0.38 * ap), 2.2)
+		if aura_sense_flash_timer > 0.0:
+			var ft := 1.0 - (aura_sense_flash_timer / 0.36)
+			draw_arc(Vector2(0.0, -24.0), 22.0 + ft * 64.0, 0.0, TAU, 28, Color("#7dd3fc", (1.0 - ft) * 0.95), 4.0)
+			draw_circle(Vector2(0.0, -24.0), 16.0 * (1.0 - ft), Color("#ffffff", (1.0 - ft) * 0.85))
 
 	# Boss Anti-Spam Reflect Barrier hex shield
 	if reflect_barrier_timer > 0.0:
