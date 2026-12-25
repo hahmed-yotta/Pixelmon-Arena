@@ -435,8 +435,22 @@ function wireControls() {
   });
   els.arenaWrapper.addEventListener('mouseleave', () => { state.mouse.active = false; });
 
+  function mashBeamClash() {
+    if (!state.beamClash) return false;
+    const bc = state.beamClash;
+    bc.progress = Math.min(1, bc.progress + 0.085);
+    state.shake = Math.max(state.shake, 9);
+    sound.tone(420 + bc.progress * 380, 0.05, 'triangle', 0.07);
+    spawnParticles(bc.x, bc.y, bc.pColor || '#fde047', 6, 220);
+    return true;
+  }
+
   els.arenaWrapper.addEventListener('mousedown', (ev) => {
     if (!state.running || state.paused || state.gameOver) return;
+    if (state.beamClash) {
+      if (ev.button === 0 || ev.button === 2) mashBeamClash();
+      return;
+    }
     if (ev.button === 0) performMove1(activePlayer(), activeEnemy(), true);
     if (ev.button === 2) performMove2(activePlayer(), activeEnemy(), true);
   });
@@ -521,6 +535,12 @@ function wireControls() {
     }
 
     const p = activePlayer(), e = activeEnemy();
+    if (state.beamClash) {
+      if (!ev.repeat && (isPrimary || isSpecial || ev.code === 'Space' || ev.code === 'KeyU')) {
+        mashBeamClash();
+      }
+      return;
+    }
     if (isPrimary) {
       if (!ev.repeat) {
         pushInputTape('✨ J');

@@ -360,19 +360,22 @@ function updateFighterState(f, dt, isPlayer) {
     f.y += f.dashVy * dt;
     resolveFighterRockCollision(f);
 
-    // Blastoise Rapid Spin & Garchomp Land-Shark Rush contact impact!
-    if (f.dashRam && !f.dashHitDone && rival && rival.hp > 0 && Math.hypot(rival.x - f.x, rival.y - f.y) <= 44) {
+    // Blastoise Rapid Spin (Physical NORMAL-type) & Garchomp Land-Shark Rush contact impact!
+    if (f.dashRam && !f.dashHitDone && rival && rival.hp > 0 && Math.hypot(rival.x - f.x, rival.y - f.y) <= 46) {
       f.dashHitDone = true;
-      const ramDmg = f.id === 'garchomp' ? 16 : 13;
-      applyDamage(f, rival, ramDmg, f.type, isPlayer, true, false, true);
+      const ramDmg = f.id === 'garchomp' ? 16 : 15;
+      const ramType = f.dashRamPhysical ? 'NORMAL' : f.type;
+      applyDamage(f, rival, ramDmg, ramType, isPlayer, true, false, true);
     }
 
     if (f.dashTimer <= 0) {
       f.dashFlying = false;
       f.dashArmored = false;
       f.dashRam = false;
+      f.dashRamPhysical = false;
     }
   }
+  if ((f.hydroSpinCd || 0) > 0) f.hydroSpinCd = Math.max(0, f.hydroSpinCd - dt);
 
   // Status decay & ticks
   for (const k of Object.keys(f.statuses)) {
@@ -1037,7 +1040,8 @@ function updateGame(rawDt) {
   if (state.beamClash) {
     const bc = state.beamClash;
     const pC = activePlayer(), eC = activeEnemy();
-    const aiPush = state.difficulty === 'hard' ? 0.36 : 0.24;
+    const aiPushMap = { casual: 0.20, rival: 0.27, ace: 0.34, champion: 0.40 };
+    const aiPush = aiPushMap[state.difficulty] || 0.27;
     bc.progress -= aiPush * dt;
     bc.timer -= dt;
     state.shake = Math.max(state.shake, 7);
@@ -1308,7 +1312,9 @@ function updateGame(rawDt) {
     }
     const pTile = getTileAt(p.x, p.y);
     const onIce = !!(pTile && pTile.tile.kind === 'ice' && !p.isFlying);
+    const onBlastoiseWater = (typeof isBlastoiseOnWater === 'function') && isBlastoiseOnWater(p);
     if (onIce && p.id === 'weavile') spdMult *= 1.22;
+    if (onBlastoiseWater) spdMult *= 1.28; // Hydro Glide speed advantage on flooded terrain!
     if (pTile && pTile.tile.kind === 'starlight_clover') spdMult *= 1.12;
 
     // Phase 4: Movement Inertia & Reversal Skid Dust (Heavy tanks have weighty ramp-up & braking!)
@@ -1318,11 +1324,11 @@ function updateGame(rawDt) {
     const prevSpd = Math.hypot(p.vx || 0, p.vy || 0);
     const skidThreshold = isHeavyMover ? 95 : 140;
     if (len > 0 && prevSpd > skidThreshold && ((p.vx * targetVx + p.vy * targetVy) / (prevSpd * Math.max(1, p.speed * spdMult))) < -0.35) {
-      spawnParticles(p.x, p.y + 4, onIce ? '#cffafe' : '#cbd5e1', isHeavyMover ? 5 : 3, isHeavyMover ? 88 : 75);
+      spawnParticles(p.x, p.y + 4, onIce ? '#cffafe' : (onBlastoiseWater ? '#38bdf8' : '#cbd5e1'), isHeavyMover ? 5 : 3, isHeavyMover ? 88 : 75);
     }
     const accel = (onIce && p.type !== 'ICE')
       ? 5.5
-      : (isHeavyMover ? (len > 0 ? 7.5 : 10.5) : 22.0);
+      : (onBlastoiseWater ? 16.0 : (isHeavyMover ? (len > 0 ? 7.5 : 10.5) : 22.0));
     const blend = Math.min(1, accel * dt);
     p.vx = (p.vx || 0) + (targetVx - (p.vx || 0)) * blend;
     p.vy = (p.vy || 0) + (targetVy - (p.vy || 0)) * blend;
@@ -1436,6 +1442,21 @@ function updateGame(rawDt) {
     const thb = getFighterHitbox(target);
     const hitTarget = Math.hypot(pr.x - thb.x, pr.y - thb.y) <= prRad + thb.r;
     if (hitTarget) {
+      // Boss Anti-Spam Comeback Barrier: reflects incoming Basic projectiles back at the player!
+      if ((target.reflectBarrierTimer || 0) > 0 && !pr.heavy && !pr.reflected) {
+        pr.ownerIsPlayer = !pr.ownerIsPlayer;
+        pr.reflected = true;
+        const revAng = Math.atan2(getFighterHitbox(attacker).y - pr.y, getFighterHitbox(attacker).x - pr.x);
+        const spdNow = Math.max(460, Math.hypot(pr.vx, pr.vy) * 1.15);
+        pr.vx = Math.cos(revAng) * spdNow;
+        pr.vy = Math.sin(revAng) * spdNow;
+        pr.life = Math.max(pr.life, 0.95);
+        pr.color = '#38bdf8';
+        sound.tone(860, 0.08, 'triangle', 0.08);
+        spawnParticles(pr.x, pr.y, '#e0f2fe', 7, 170);
+        addPopup(target.x, target.y - 68, '🛡 DEFLECT!', '#38bdf8', 0.85);
+        continue;
+      }
       applyDamage(attacker, target, pr.damage, pr.type, pr.ownerIsPlayer, !!pr.heavy);
       if (!pr.fromGeyser) applyElementToTerrain(pr.x, target.y, pr.type, pr.ownerIsPlayer, pr.splashFinisher ? 54 : 38);
       if (pr.splashFinisher) {
@@ -1517,6 +1538,44 @@ function updateGame(rawDt) {
   for (let i = state.slashes.length - 1; i >= 0; i--) {
     state.slashes[i].life -= dt;
     if (state.slashes[i].life <= 0) state.slashes.splice(i, 1);
+  }
+  // Expanding Water Cones (Blastoise Surf Wave)
+  if (state.waterCones) {
+    for (let i = state.waterCones.length - 1; i >= 0; i--) {
+      const wc = state.waterCones[i];
+      wc.life -= dt;
+      const prog = Math.max(0, Math.min(1, 1 - wc.life / Math.max(0.01, wc.maxLife)));
+      wc.r = 28 + (wc.maxR - 28) * (1 - Math.pow(1 - prog, 1.8));
+      const target = wc.ownerIsPlayer ? e : p;
+      const attacker = wc.ownerIsPlayer ? p : e;
+      if (!wc.hitDone && target && target.hp > 0) {
+        const thb = getFighterHitbox(target);
+        const dx = thb.x - wc.x, dy = thb.y - wc.y;
+        const dist = Math.hypot(dx, dy);
+        const innerR = Math.max(0, wc.r - 68);
+        if (dist <= wc.r + thb.r * 0.65 && dist >= innerR - thb.r * 0.5) {
+          let diff = Math.atan2(dy, dx) - wc.angle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          if (Math.abs(diff) <= wc.spread + 0.10) {
+            wc.hitDone = true;
+            const pushAng = Math.atan2(dy, dx);
+            target.kbVx = Math.cos(pushAng) * 260;
+            target.kbVy = Math.sin(pushAng) * 260;
+            applyDamage(attacker, target, wc.damage, wc.type || 'WATER', wc.ownerIsPlayer, true, false, false);
+            spawnParticles(thb.x, thb.y, '#f0f9ff', 10, 190);
+          }
+        }
+      }
+      if (wc.life <= 0) {
+        if (typeof spawnGroundDecal === 'function') {
+          const mx = wc.x + Math.cos(wc.angle) * (wc.maxR * 0.55);
+          const my = wc.y + Math.sin(wc.angle) * (wc.maxR * 0.55);
+          spawnGroundDecal(mx, my, 'water_pool', 46, 9.0);
+        }
+        state.waterCones.splice(i, 1);
+      }
+    }
   }
   for (let i = state.beams.length - 1; i >= 0; i--) {
     const bm = state.beams[i];

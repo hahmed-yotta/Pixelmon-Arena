@@ -123,3 +123,22 @@ Plan file: brain/.../hit_combo_plan.md. Implemented in js/combat.js, engine.js, 
   - Added **Shadow Step Perfect Dodge** (`50%` Dash CD refund + `+25%` Counter-Cast), **Council Boss Poise / Super-Armor Bar** (cracks into `VULNERABLE` on break, `2×` poise break on Counter-Hit), **Primer-Detonator Elemental Reactions** (`Vaporize +30%`, `Mind Melt +0.5s`, `Resonance Nova`), **Archetype Passives** (Blastoise `Shell Poise`, Deoxys `Forme-Shift Tempo`), and **On-Character Cancel Flash**.
 - **Workflow Rule**: Saved `GEMINI.md` enforcing Plan-First, Wait-for-Approval before any future game edits or pushes.
 - **Hotfix**: Fixed `ReferenceError: isHeavy is not defined` in `js/combat.js` (`applyDamage` lines 683 & 728 -> `heavy`) that crashed on hit.
+
+## 12. UPDATE 2026-12-25: ANTI-SPAM COMBAT, MOUTH ORIGINS, TRAINER CALLOUTS & BLASTOISE KIT OVERHAUL
+- **Anti-Spam Pacing & Boss Comebacks (`js/combat.js`, `js/ai.js`, `js/engine.js`, `js/renderer.js`)**:
+  - Added a `0.42s` post-Finisher recharge beat on Basic Arcana, reduced Basic poise damage (`11 -> 4`), and gave Bosses uninterruptible Super Armor during normal `TELEGRAPH` windows (`0.48x` chip, cannot be canceled by Basic spam).
+  - Added Boss Anti-Spam Comeback (`4+` consecutive Basic hits triggers Trainer-called **Reflect Barrier** — e.g. `Withdraw` / `Wing Deflect` / `Barrier` / `Phase Shift` — that reflects incoming Basic shots back at the player and cuts gap time).
+  - Added **Phase-Transition Signature Surge** (knockback pulse + immediate Spell-Breakable Signature Finale at 65% & 35% HP) and **Sea of Stars Spell-Break** (`⚡ BREAK [K/SPC]` badge on Signature channels: Basic spam bounces off, Standard/Signature shatters for stagger + `+20` ult charge).
+- **True Mouth / Cannon Cast Origins (`js/combat.js`, `js/ai.js`)**:
+  - Added unified `getCastOrigin(actor, ang, kind)` using `getFighterHitbox` (`footY`, `visH`, `flyLift`) so Charizard (Base & Mega X flying), Blastoise, Mewtwo, and Deoxys launch beams, cones, and projectiles from their true mouth/cannons/hands instead of ground level.
+- **Trainer Command Chatbox Replacing Floor AoEs (`js/ui.js`, `js/ai.js`, `js/renderer.js`, `index.html`, `styles.css`)**:
+  - Hid red floor AoE polygons by default (`state.settings.floorAoeGuides: false`) and replaced them with Pokémon-style **Enemy Trainer Command Popups** (`"Blastoise, use HYDRO PUMP!"`), **in-world mouth/cannon charge gathers + Tekken 3-frame release glints**, distinct per-move startup synth cues, and a **Player Trainer Counter-Callout** (`#playerCalloutBox`) on Shadow Step Perfect Dodges, Spell-Breaks, and Hydro Spin.
+- **Blastoise Kit Overhaul (`js/combat.js`, `js/ai.js`, `js/engine.js`, `js/renderer.js`, `js/state.js`)**:
+  - **Hydro Pump**: Tapered expanding beam (`22px -> 56px`) with readable `740 px/s` travel speed.
+  - **Surf Wave (Cone)**: Replaced Boss Blastoise's 5-projectile fan with a single 3-tone cel-shaded **Expanding Water Cone** (`state.waterCones`, `maxR: 350`, leaves `water_pool` decal).
+  - **Rapid Spin**: Physical (`NORMAL`-type) armored dash-ram (bypasses Water resistance; Boss Blastoise prioritizes it against Water-resistant opponents).
+  - **Hydro Cannon**: Upgraded to **2 parallel high-pressure twin shoulder-cannon streams** (`1040 px/s`, tighter dodge timing).
+  - **Hydro Pump + Rapid Spin (`HYDRO SPIN!`)**: Chaining Hydro Pump & Rapid Spin floods the surrounding arena with organic `water_pool` decals; Blastoise gains **Hydro Glide** (`+28%` move speed, `16.0` turn accel, cyan wake) while moving on water.
+- **Hotfixes & Beam Clash Fix**:
+  - Fixed `ReferenceError: isPlayer is not defined` in `js/combat.js` (`triggerPerfectDodge` & `applyDamage` Spell-Break) and added `NORMAL` to `TYPE_COLORS` / `TYPE_CHART` in `js/data.js` (fixing `TYPE_COLORS[moveType].hex` crash on Blastoise's Physical Rapid Spin).
+  - Fixed **Beam Clash** (`js/main.js`, `js/combat.js`, `js/engine.js`, `js/renderer.js`): wired `mashBeamClash()` on `J`/`K`/`Space`/`Z`/`X` and `LMB`/`RMB`, added immediate opposing-beam clash check to `Hydro Pump`, scaled clash resistance by actual AI tier (`casual/rival/ace/champion`), and anchored clash beams to `getCastOrigin` (mouth/cannons).

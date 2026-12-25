@@ -211,6 +211,10 @@ function triggerPerfectDodge(defender) {
   // Shadow Step: Refund 50% Dash CD & empower next cast (+25% Counter-Cast)!
   if (defender.cdDash > 0) defender.cdDash *= 0.50;
   defender.counterCastTimer = 2.2;
+  if (defender === activePlayer() && typeof triggerPlayerTrainerCallout === 'function') {
+    const dodgeLines = ['Nice dodge! Counter now!', 'Clean read! Strike back!', 'Shadow Step! Punish them!'];
+    triggerPlayerTrainerCallout(dodgeLines[Math.floor(Math.random() * dodgeLines.length)], '#38bdf8', 1500);
+  }
   state.hitstop = 0.05;
   state.slowMoTimer = Math.max(state.slowMoTimer || 0, 0.16);
   state.camZoomPulse = Math.max(state.camZoomPulse || 0, 0.06);
@@ -280,6 +284,85 @@ function getFighterHitbox(f) {
   const cy = footY - visH * footFrac;
   const r = Math.max(20, Math.min(54, Math.round(visH * 0.28)));
   return { x: f.x, y: cy, r, footY, visH };
+}
+
+function getCastOrigin(actor, ang, kind = 'basic') {
+  const hb = getFighterHitbox(actor);
+  const dx = Math.cos(ang), dy = Math.sin(ang);
+  let heightFrac = 0.50;
+  let fwd = 22;
+  if (actor.id === 'charizard' || actor.dex === 6) {
+    heightFrac = (kind === 'ult' || kind === 'beam') ? 0.64 : 0.60;
+    fwd = 26;
+  } else if (actor.id === 'blastoise' || actor.dex === 9) {
+    heightFrac = (kind === 'ult' || kind === 'beam' || kind === 'cone') ? 0.56 : 0.48;
+    fwd = 22;
+  } else if (actor.id === 'mewtwo' || actor.id === 'deoxys') {
+    heightFrac = 0.54;
+    fwd = 22;
+  }
+  return {
+    x: hb.x + dx * fwd,
+    y: hb.footY - hb.visH * heightFrac + dy * 10
+  };
+}
+
+function isBlastoiseOnWater(f) {
+  if (!f || (f.id !== 'blastoise' && f.dex !== 9)) return false;
+  if (state.groundDecals) {
+    for (let i = 0; i < state.groundDecals.length; i++) {
+      const d = state.groundDecals[i];
+      if (d.kind === 'water_pool' && Math.hypot(f.x - d.x, f.y - d.y) <= d.r + 16) return true;
+    }
+  }
+  if (state.reflectingPools) {
+    for (let i = 0; i < state.reflectingPools.length; i++) {
+      const rp = state.reflectingPools[i];
+      const rx = (f.x - rp.x) / Math.max(1, rp.rx + 12);
+      const ry = (f.y - rp.y) / Math.max(1, rp.ry + 12);
+      if (rx * rx + ry * ry <= 1) return true;
+    }
+  }
+  return false;
+}
+
+function triggerHydroSpinCombo(actor, target, isPlayer) {
+  if (!actor || (actor.hydroSpinCd || 0) > 0) return;
+  actor.hydroSpinCd = 3.2;
+  const ahb = getFighterHitbox(actor);
+  // Flood surrounding arena with 5 organic water pools for Hydro Glide speed advantage!
+  if (typeof spawnGroundDecal === 'function') {
+    spawnGroundDecal(actor.x, actor.y, 'water_pool', 52, 11.5);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.4;
+      const wx = Math.max(54, Math.min(state.worldW - 54, actor.x + Math.cos(a) * 86));
+      const wy = Math.max(54, Math.min(state.worldH - 54, actor.y + Math.sin(a) * 68));
+      spawnGroundDecal(wx, wy, 'water_pool', 46, 11.5);
+    }
+  }
+  state.slashes.push({
+    x: ahb.x, y: ahb.y, angle: 0,
+    radius: 138, color: '#38bdf8', vfx: 'wol_bubble_splash',
+    life: 0.44, maxLife: 0.44, isRing: true
+  });
+  spawnParticles(ahb.x, ahb.y, '#38bdf8', 22, 260);
+  spawnParticles(ahb.x, ahb.y, '#f0f9ff', 12, 220);
+  sound.ult();
+  addPopup(actor.x, actor.y - 76, '🌊 HYDRO SPIN! FLOODED!', '#38bdf8', 1.1);
+  if (isPlayer && typeof triggerPlayerTrainerCallout === 'function') {
+    triggerPlayerTrainerCallout('Hydro Spin! Flood the field for speed!', '#38bdf8', 1800);
+  }
+  // Pushback & splash damage if opponent is caught inside the vortex
+  if (target && target.hp > 0) {
+    const thb = getFighterHitbox(target);
+    const dist = Math.hypot(thb.x - ahb.x, thb.y - ahb.y);
+    if (dist <= 138 + thb.r) {
+      const pushAng = Math.atan2(thb.y - ahb.y, thb.x - ahb.x);
+      target.kbVx = Math.cos(pushAng) * 320;
+      target.kbVy = Math.sin(pushAng) * 320;
+      applyDamage(actor, target, 16, 'WATER', isPlayer, false, false, false);
+    }
+  }
 }
 
 function getMeleeSwingHitbox(f, sw) {
@@ -673,7 +756,7 @@ function applyDamage(attacker, defender, baseDamage, moveType, isPlayerAttack, h
     }
 
     const defInStartupOrWhiff = (defender.moveState === 'startup') || (defender.moveState === 'recovery' && !defender.moveHitConfirmed);
-    const bossVulnerableCounter = !!(defender.boss && (defender.boss.state === 'TELEGRAPH' || defender.boss.state === 'VULNERABLE'));
+    const bossVulnerableCounter = !!(defender.boss && defender.boss.state === 'VULNERABLE');
     if (defInStartupOrWhiff || bossVulnerableCounter) {
       isCounterHit = true;
       bonusAdd += 0.25;
@@ -701,7 +784,7 @@ function applyDamage(attacker, defender, baseDamage, moveType, isPlayerAttack, h
     }
   }
 
-  // Council Boss State Modifiers (Super Armor Poise Bar vs Stagger Punish!)
+  // Council Boss State Modifiers (Super Armor Poise Bar, Sea of Stars Spell-Break & Anti-Spam Comeback!)
   let bossMult = 1.0;
   if (defender.boss && !isDoT) {
     if (defender.boss.poise === undefined) { defender.boss.poise = 100; defender.boss.maxPoise = 100; }
@@ -723,10 +806,49 @@ function applyDamage(attacker, defender, baseDamage, moveType, isPlayerAttack, h
       bossMult = 1.30;
     } else if (defender.boss.state === 'STAGGERED') {
       bossMult = 1.30;
+    } else if (defender.boss.state === 'TELEGRAPH') {
+      // Sea of Stars Spell-Break: Heavy/Standard or Signature breaks Signature/Surge channels; Basic spam bounces off!
+      if (defender.boss.spellBreakable && (heavy || isUlt)) {
+        defender.boss.state = 'STAGGERED';
+        defender.boss.superArmor = false;
+        defender.boss.spellBreakable = false;
+        defender.boss.pendingAttack = null;
+        defender.boss.poise = 0;
+        defender.boss.timer = 2.7;
+        defender.boss.staggerDmg = 0;
+        defender.paraStun = 2.7;
+        defender.stunTimer = 2.7;
+        state.bossTelegraphs = [];
+        state.hitstop = Math.max(state.hitstop, 0.09);
+        addAttackShake(8.2);
+        sound.hit(true);
+        if (attacker) attacker.ultCharge = Math.min(100, (attacker.ultCharge || 0) + 20);
+        addPopup(defender.x, defender.y - 78, '⚡ SPELL BREAK!', '#fde047', 1.15);
+        if (isPlayerAttack && typeof triggerPlayerTrainerCallout === 'function') {
+          triggerPlayerTrainerCallout('Spell broken! Pour on the damage!', '#facc15', 1650);
+        }
+        bossMult = 1.35;
+      } else {
+        // True Super Armor during Telegraph: cannot be interrupted by Basic ranged spam!
+        bossMult = defender.boss.spellBreakable ? 0.35 : 0.48;
+        const telePoise = isUlt ? 24 : (heavy ? 10 : 2);
+        defender.boss.poise = Math.max(12, defender.boss.poise - telePoise);
+      }
     } else if (defender.boss.superArmor) {
       bossMult = 0.72;
-      const poiseHit = (isCounterHit ? 24 : 11) + (heavy ? 6 : 0) + (isUlt ? 16 : 0);
+      const poiseHit = (heavy ? 12 : 4) + (isUlt ? 22 : 0) + (isCounterHit ? 8 : 0);
       defender.boss.poise = Math.max(0, defender.boss.poise - poiseHit);
+      // Anti-Spam Tracker: consecutive Basic ranged hits during COMBO/RESET trigger Boss Comeback!
+      if (!heavy && !isUlt) {
+        const nowSec = performance.now() / 1000;
+        if (nowSec - (defender.boss.lastSpamHitAt || 0) > 2.2) defender.boss.spamHits = 0;
+        defender.boss.lastSpamHitAt = nowSec;
+        defender.boss.spamHits = (defender.boss.spamHits || 0) + 1;
+        if (defender.boss.spamHits >= 4 && (defender.boss.comebackCd || 0) <= 0) {
+          defender.boss.triggerComeback = true;
+          defender.boss.spamHits = 0;
+        }
+      }
       if (defender.boss.poise <= 0) {
         defender.boss.state = 'VULNERABLE';
         defender.boss.superArmor = false;
@@ -911,7 +1033,7 @@ function applyDamage(attacker, defender, baseDamage, moveType, isPlayerAttack, h
     }
     sound.hit(superEff);
     spawnHitSpark(defender.x, defender.y - 16, (superEff || heavy) ? 'hit_super' : 'hit_neutral', superEff ? 1.35 : (heavy ? 1.2 : 0.95), superEff ? 0.30 : 0.22);
-    spawnParticles(defender.x, defender.y - 16, TYPE_COLORS[moveType].hex, superEff ? 20 : 12, superEff ? 240 : 165);
+    spawnParticles(defender.x, defender.y - 16, (TYPE_COLORS[moveType] && TYPE_COLORS[moveType].hex) || '#f8fafc', superEff ? 20 : 12, superEff ? 240 : 165);
   }
 
   if (state.settings.dmgNums !== false) {
@@ -1035,7 +1157,7 @@ function executeMove1Cast(actor, target, isPlayer, step, isFinisher) {
   const m = actor.move1;
   actor.comboStep = isFinisher ? 0 : step + 1;
   actor.comboWindow = isFinisher ? 0 : 0.72;
-  actor.cd1 = isFinisher ? m.cd * 1.15 : m.cd * 0.65; // Frame recovery handles primary pacing
+  actor.cd1 = isFinisher ? Math.max(0.42, m.cd * 1.25) : m.cd * 0.72; // Crisp post-finisher cadence beat
   actor.stealthBreakTimer = 1.4;
   actor.sprintTimer = 0;
   actor.isSprinting = false;
@@ -1045,12 +1167,12 @@ function executeMove1Cast(actor, target, isPlayer, step, isFinisher) {
   actor.facing = Math.cos(ang) >= 0 ? 1 : -1;
   setFighterAnim(actor, 'Attack', isFinisher ? 0.32 : 0.20, true);
 
-  const ahb = getFighterHitbox(actor);
+  const orig = getCastOrigin(actor, ang, 'basic');
   const spd = m.speed || 560;
   const rad = (m.radius || 10) * (isFinisher ? 1.25 : 1.0);
   const dmg = Math.round((m.damage || 13) * (isFinisher ? 1.45 : (step === 1 ? 1.08 : 0.95)));
-  const sx = ahb.x + Math.cos(ang) * 24;
-  const sy = ahb.y + Math.sin(ang) * 20;
+  const sx = orig.x;
+  const sy = orig.y;
 
   const tempoSpdMult = (actor.id === 'deoxys' && (actor.deoxysTempoTimer || 0) > 0) ? 1.22 : 1.0;
   const fireBolt = (aOffset, boltDmg, boltRad, boltSpd, extra = {}) => {
@@ -1320,12 +1442,12 @@ function executeMove2Cast(actor, target, isPlayer, isEmpowered = false) {
     const lockAng = getAimAngle(actor, target, isPlayer);
     actor.faceAngle = lockAng;
     actor.facing = Math.cos(lockAng) >= 0 ? 1 : -1;
-    const ahbB = getFighterHitbox(actor);
-    const x1 = ahbB.x + Math.cos(lockAng) * 20;
-    const y1 = ahbB.y + Math.sin(lockAng) * 14;
-    const beamLen = 350;
+    const origB = getCastOrigin(actor, lockAng, 'beam');
+    const x1 = origB.x;
+    const y1 = origB.y;
     const isBlastoise = actor.id === 'blastoise';
-    state.beams.push({
+    const beamLen = isBlastoise ? 420 : 350;
+    const beamObj = {
       ownerIsPlayer: isPlayer,
       x1, y1,
       x2: x1 + Math.cos(lockAng) * 32,
@@ -1333,25 +1455,39 @@ function executeMove2Cast(actor, target, isPlayer, isEmpowered = false) {
       angle: lockAng,
       curLen: 32,
       maxLen: beamLen,
-      speed: 1450,
+      speed: isBlastoise ? 740 : 1200,
       color: m.color || '#0ea5e9',
       core: '#f0f9ff',
       vfx: isBlastoise ? 'wol_hydro_pump' : 'hydro_pump',
-      width: isBlastoise ? 44 : 36,
+      expanding: isBlastoise,
+      startWidth: isBlastoise ? 22 : 36,
+      width: isBlastoise ? 56 : 36,
       damage: Math.round((m.damage || 22) * empMult),
       type: m.type || 'WATER',
       hitDone: false,
       ricocheted: false,
       paintStep: 0,
-      life: 0.44,
-      maxLife: 0.44
-    });
-    // Blastoise Hydro Pump recoil pushes Blastoise backward for instant spacing!
-    if (isBlastoise && actor.statuses.root <= 0) {
-      actor.kbVx = -Math.cos(lockAng) * 195;
-      actor.kbVy = -Math.sin(lockAng) * 195;
-      // Muzzle mist-cone spray
-      spawnParticles(x1, y1, '#f0f9ff', 8, 170);
+      life: isBlastoise ? 0.56 : 0.44,
+      maxLife: isBlastoise ? 0.56 : 0.44
+    };
+    const rivalBeam = state.beams.find(b => b.ownerIsPlayer !== isPlayer && b.life > 0.12 && (b.vfx === 'qcf_beam' || b.vfx === 'ice_beam' || b.vfx === 'hydro_pump' || b.vfx === 'wol_hydro_pump' || b.vfx === 'wol_hydro_cannon'));
+    if (rivalBeam) {
+      startBeamClash(beamObj, rivalBeam);
+      return;
+    }
+    state.beams.push(beamObj);
+    // Blastoise Hydro Pump recoil + Rapid Spin combo hook!
+    if (isBlastoise) {
+      const nowSec = performance.now() / 1000;
+      actor.lastHydroPumpAt = nowSec;
+      if (nowSec - (actor.lastRapidSpinAt || 0) <= 0.95) {
+        triggerHydroSpinCombo(actor, target, isPlayer);
+      }
+      if (actor.statuses.root <= 0) {
+        actor.kbVx = -Math.cos(lockAng) * 195;
+        actor.kbVy = -Math.sin(lockAng) * 195;
+        spawnParticles(x1, y1, '#f0f9ff', 8, 170);
+      }
     }
     addAttackShake(4.4, lockAng);
     return;
@@ -1360,7 +1496,7 @@ function executeMove2Cast(actor, target, isPlayer, isEmpowered = false) {
   const blazeBoost = (actor.id === 'charizard' && actor.hp < actor.maxHp * 0.4);
   const auraRatio = actor.id === 'lucario' ? (1 - actor.hp / actor.maxHp) : 0;
   const count = m.kind === 'cone' ? (m.count + (blazeBoost ? 2 : 0) + (isEmpowered ? 2 : 0)) : 1;
-  const ahb2 = getFighterHitbox(actor);
+  const orig2 = getCastOrigin(actor, baseAng, m.kind === 'cone' ? 'cone' : 'basic');
   const projVfx = (actor.id === 'charizard' && m.kind === 'cone')
     ? 'wol_flame_arc'
     : (actor.id === 'deoxys' && m.kind === 'projectile' ? 'wol_cosmic_orb' : m.vfx);
@@ -1378,19 +1514,19 @@ function executeMove2Cast(actor, target, isPlayer, isEmpowered = false) {
       softHoming: m.homing ? 0 : (m.kind === 'cone' ? 1.15 : 1.85),
       leavesPool: !!m.leavesPool,
       phaseRocks: !!m.phaseRocks,
-      x: ahb2.x + Math.cos(ang) * (ahb2.r + 8),
-      y: ahb2.y + Math.sin(ang) * (ahb2.r * 0.8 + 6),
+      x: orig2.x + Math.cos(ang) * 8,
+      y: orig2.y + Math.sin(ang) * 6,
       vx: Math.cos(ang) * m.speed,
       vy: Math.sin(ang) * m.speed,
       radius: Math.round(m.radius * (1 + auraRatio * 0.45)) + (isEmpowered ? 5 : 0),
       damage: Math.round(m.damage * empMult),
       type: m.type,
       color: m.color,
-      heavy: isEmpowered,
+      heavy: true,
       life: m.kind === 'cone' ? 0.85 : 1.9
     });
   }
-  spawnParticles(ahb2.x + Math.cos(baseAng) * 20, ahb2.y, m.color, 10, 130);
+  spawnParticles(orig2.x, orig2.y, m.color, 10, 130);
 }
 
 function pointToSegmentDist(px, py, x1, y1, x2, y2) {
@@ -1405,9 +1541,14 @@ function startBeamClash(b1, b2) {
   const pBeam = b1.ownerIsPlayer ? b1 : b2;
   const eBeam = b1.ownerIsPlayer ? b2 : b1;
   const p = activePlayer(), e = activeEnemy();
+  const angPE = Math.atan2(e.y - p.y, e.x - p.x);
+  const pOrig = (typeof getCastOrigin === 'function') ? getCastOrigin(p, angPE, 'ult') : { x: p.x, y: p.y - 14 };
+  const eOrig = (typeof getCastOrigin === 'function') ? getCastOrigin(e, angPE + Math.PI, 'ult') : { x: e.x, y: e.y - 14 };
+  if (p) { p.moveState = 'idle'; p.stateTimer = 0; p.pendingCast = null; }
+  state.bossTelegraphs = [];
   state.beamClash = {
-    x: (p.x + e.x) * 0.5,
-    y: (p.y + e.y) * 0.5 - 14,
+    x: (pOrig.x + eOrig.x) * 0.5,
+    y: (pOrig.y + eOrig.y) * 0.5,
     pColor: pBeam.color || '#38bdf8',
     eColor: eBeam.color || '#f97316',
     pDmg: pBeam.damage || 28,
@@ -1422,25 +1563,30 @@ function startBeamClash(b1, b2) {
   state.flashAlpha = 0.55;
   state.flashColor = '#ffffff';
   sound.ult();
-  showBanner('⚡ BEAM CLASH! MASH [J / K]!', 1100);
+  showBanner('⚡ BEAM CLASH! MASH [J / K / CLICK]!', 1100);
   if (typeof triggerRivalCallout === 'function') triggerRivalCallout('clash');
 }
 
 function fireBeamWithRicochet(actor, target, isPlayer, baseAng, cfg) {
   sound.shoot();
-  // Always lock beams directly onto the enemy's direction so beam struggles align seamlessly!
-  const lockAng = (target && target.hp > 0)
-    ? Math.atan2((target.y - 14) - (actor.y - 14), target.x - actor.x)
+  const thb = (target && target.hp > 0) ? getFighterHitbox(target) : null;
+  const ahb = getFighterHitbox(actor);
+  // Always lock beams directly onto the enemy's hitbox center so flying/tall sprites align seamlessly!
+  const lockAng = thb
+    ? Math.atan2(thb.y - ahb.y, thb.x - ahb.x)
     : baseAng;
   actor.faceAngle = lockAng;
   actor.facing = Math.cos(lockAng) >= 0 ? 1 : -1;
-  const x1 = actor.x + Math.cos(lockAng) * 20;
-  const y1 = actor.y - 14 + Math.sin(lockAng) * 14;
+  const orig = getCastOrigin(actor, lockAng, 'ult');
+  const perpX = -Math.sin(lockAng) * (cfg.lateralOffset || 0);
+  const perpY = Math.cos(lockAng) * (cfg.lateralOffset || 0);
+  const x1 = orig.x + perpX;
+  const y1 = orig.y + perpY;
   const actorElev = getElevAt(actor.x, actor.y);
   const voltBeamExt = (state.arenaKey === 'volt_spire' && cfg.type === 'ELECTRIC') ? 1.25 : 1.0;
   const maxLen = cfg.len * (actorElev > 0 ? 1.18 : 1.0) * voltBeamExt;
 
-  // Wide extending beam (~740 px/s take-off) locked onto enemy so opposing beams meet head-on!
+  // Wide extending beam locked onto enemy so opposing beams meet head-on!
   const beamObj = {
     ownerIsPlayer: isPlayer,
     x1, y1,
@@ -1449,10 +1595,12 @@ function fireBeamWithRicochet(actor, target, isPlayer, baseAng, cfg) {
     angle: lockAng,
     curLen: 28,
     maxLen,
-    speed: 740,
+    speed: cfg.speed || 780,
     color: cfg.color,
     core: cfg.core || '#ffffff',
     vfx: cfg.vfx || 'qcf_beam',
+    expanding: !!cfg.expanding,
+    startWidth: cfg.startWidth || cfg.width || 46,
     width: cfg.width || 46,
     damage: cfg.damage,
     type: cfg.type,
@@ -1460,8 +1608,8 @@ function fireBeamWithRicochet(actor, target, isPlayer, baseAng, cfg) {
     hitDone: false,
     ricocheted: false,
     paintStep: 0,
-    life: 0.96,
-    maxLife: 0.96
+    life: cfg.life || 0.96,
+    maxLife: cfg.life || 0.96
   };
 
   // Immediate clash check if rival already has an active beam!
@@ -1645,6 +1793,13 @@ function performDash(actor, dx, dy) {
   if (actor.id === 'blastoise') {
     actor.dashArmored = true;
     actor.dashRam = true;
+    actor.dashRamPhysical = true; // Physical NORMAL-type Rapid Spin bypasses Water resistance!
+    const nowSec = performance.now() / 1000;
+    actor.lastRapidSpinAt = nowSec;
+    if (nowSec - (actor.lastHydroPumpAt || 0) <= 1.45) {
+      const opp = isPlayer ? activeEnemy() : activePlayer();
+      triggerHydroSpinCombo(actor, opp, isPlayer);
+    }
     // Rapid Spin clears nearby toxic hazards!
     state.hazards = state.hazards.filter(hz => Math.hypot(hz.x - actor.x, hz.y - actor.y) > 95);
   }
@@ -1945,7 +2100,9 @@ function executeUltimateCast(actor, target, isPlayer, isCharged) {
   sound.ult();
   if (isCharged) showBanner(`★ CHARGED ${u.name.toUpperCase()}!`, 950);
 
-  const lockAng = Math.atan2((target.y - 14) - (actor.y - 14), target.x - actor.x);
+  const ahbU = getFighterHitbox(actor);
+  const thbU = getFighterHitbox(target);
+  const lockAng = Math.atan2(thbU.y - ahbU.y, thbU.x - ahbU.x);
   actor.faceAngle = lockAng;
   actor.facing = Math.cos(lockAng) >= 0 ? 1 : -1;
 
@@ -1979,12 +2136,24 @@ function executeUltimateCast(actor, target, isPlayer, isCharged) {
     return;
   }
 
-  // 4. MEGA BEAM (Hydro Cannon, Psystrike, Blast Burn, Thunder Roar — 76px colossal elemental beam!)
+  // 4. MEGA BEAM (Hydro Cannon = Twin Shoulder-Cannon Streams, Psystrike, Blast Burn, Thunder Roar!)
   if (u.kind === 'mega_beam') {
-    const beamVfx = (actor.id === 'blastoise' || u.vfx === 'hydro_cannon') ? 'wol_hydro_cannon' : 'qcf_beam';
-    fireBeamWithRicochet(actor, target, isPlayer, lockAng, {
-      name: u.name, type: u.type, damage: u.damage, color: u.color, core: '#ffffff', len: 580, width: 76, vfx: beamVfx, phaseRocks: u.type === 'PSYCHIC'
-    });
+    const isBlastoise = actor.id === 'blastoise' || u.vfx === 'hydro_cannon';
+    if (isBlastoise) {
+      // Twin-Stream Hydro Cannon: 2 high-pressure streams with tighter dodge timing than Hydro Pump!
+      [-18, 18].forEach(lat => {
+        fireBeamWithRicochet(actor, target, isPlayer, lockAng, {
+          name: u.name, type: u.type, damage: Math.round(u.damage * 0.56), color: u.color, core: '#f0f9ff',
+          len: 580, width: 42, startWidth: 26, expanding: true, speed: 1040, lateralOffset: lat,
+          vfx: 'wol_hydro_cannon', phaseRocks: false, life: 0.82
+        });
+      });
+    } else {
+      fireBeamWithRicochet(actor, target, isPlayer, lockAng, {
+        name: u.name, type: u.type, damage: u.damage, color: u.color, core: '#ffffff',
+        len: 580, width: 76, vfx: 'qcf_beam', phaseRocks: u.type === 'PSYCHIC'
+      });
+    }
     syncHUD();
     return;
   }

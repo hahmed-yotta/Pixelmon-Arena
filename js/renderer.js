@@ -1489,48 +1489,90 @@ function renderArena() {
     });
   }
 
-  // 4c. Wizard of Legend Boss Ground Telegraphs (High-Contrast, Rendered Underneath Fighters!)
+  // 4c. Boss Attack Cues: Natural Mouth/Cannon Elemental Gather + Tekken Glint (Floor AoEs hidden by default!)
   if (state.bossTelegraphs && state.bossTelegraphs.length > 0) {
     const sc = Math.min(sx, sy);
+    const showFloorAoe = !!(state.settings && state.settings.floorAoeGuides);
     state.bossTelegraphs.forEach(t => {
       const prog = Math.max(0, Math.min(1, 1 - t.timer / Math.max(0.01, t.maxTimer)));
       ctx.save();
-      if (t.kind === 'line' || t.kind === 'dash_lane') {
-        ctx.translate(t.x * sx, t.y * sy);
-        ctx.rotate(t.angle);
-        const w = (t.width || 40) * sc;
-        const l = (t.len || 420) * sc;
-        ctx.fillStyle = 'rgba(244, 63, 94, 0.18)';
-        ctx.fillRect(0, -w * 0.5, l, w);
-        // Filling warning bar from 0% -> 100%
-        ctx.fillStyle = t.kind === 'dash_lane' ? 'rgba(251, 191, 36, 0.42)' : 'rgba(244, 63, 94, 0.44)';
-        ctx.fillRect(0, -w * 0.5 * prog, l, w * prog);
-        ctx.strokeStyle = t.kind === 'dash_lane' ? '#fbbf24' : '#fb7185';
-        ctx.lineWidth = 2.2 * sc;
-        ctx.strokeRect(0, -w * 0.5, l, w);
-      } else if (t.kind === 'cone') {
-        ctx.translate(t.x * sx, t.y * sy);
-        const r = 340 * sc;
-        const a1 = t.angle - (t.spread || 0.56);
-        const a2 = t.angle + (t.spread || 0.56);
-        ctx.fillStyle = 'rgba(244, 63, 94, 0.16)';
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, a1, a2); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = 'rgba(244, 63, 94, 0.36)';
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r * prog, a1, a2); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = '#fb7185';
-        ctx.lineWidth = 2.2 * sc;
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, a1, a2); ctx.closePath(); ctx.stroke();
-      } else if (t.kind === 'ring' && t.rings) {
-        t.rings.forEach(rg => {
-          const rx = rg.x * sx, ry = rg.y * sy, rr = rg.r * sc;
+      if (showFloorAoe) {
+        if (t.kind === 'line' || t.kind === 'dash_lane' || t.kind === 'signature') {
+          ctx.translate(t.x * sx, t.y * sy);
+          ctx.rotate(t.angle);
+          const w = (t.width || 40) * sc;
+          const l = (t.len || 420) * sc;
+          ctx.fillStyle = 'rgba(244, 63, 94, 0.18)';
+          ctx.fillRect(0, -w * 0.5, l, w);
+          ctx.fillStyle = (t.kind === 'dash_lane' || t.isSignature) ? 'rgba(251, 191, 36, 0.42)' : 'rgba(244, 63, 94, 0.44)';
+          ctx.fillRect(0, -w * 0.5 * prog, l, w * prog);
+          ctx.strokeStyle = (t.kind === 'dash_lane' || t.isSignature) ? '#fbbf24' : '#fb7185';
+          ctx.lineWidth = 2.2 * sc;
+          ctx.strokeRect(0, -w * 0.5, l, w);
+        } else if (t.kind === 'cone') {
+          ctx.translate(t.x * sx, t.y * sy);
+          const r = 340 * sc;
+          const a1 = t.angle - (t.spread || 0.56);
+          const a2 = t.angle + (t.spread || 0.56);
           ctx.fillStyle = 'rgba(244, 63, 94, 0.16)';
-          ctx.beginPath(); ctx.arc(rx, ry, rr, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = 'rgba(244, 63, 94, 0.38)';
-          ctx.beginPath(); ctx.arc(rx, ry, rr * prog, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, a1, a2); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = 'rgba(244, 63, 94, 0.36)';
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r * prog, a1, a2); ctx.closePath(); ctx.fill();
           ctx.strokeStyle = '#fb7185';
-          ctx.lineWidth = 2.4 * sc;
-          ctx.beginPath(); ctx.arc(rx, ry, rr, 0, Math.PI * 2); ctx.stroke();
-        });
+          ctx.lineWidth = 2.2 * sc;
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, a1, a2); ctx.closePath(); ctx.stroke();
+        } else if (t.kind === 'ring' && t.rings) {
+          t.rings.forEach(rg => {
+            const rx = rg.x * sx, ry = rg.y * sy, rr = rg.r * sc;
+            ctx.fillStyle = 'rgba(244, 63, 94, 0.16)';
+            ctx.beginPath(); ctx.arc(rx, ry, rr, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(244, 63, 94, 0.38)';
+            ctx.beginPath(); ctx.arc(rx, ry, rr * prog, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#fb7185';
+            ctx.lineWidth = 2.4 * sc;
+            ctx.beginPath(); ctx.arc(rx, ry, rr, 0, Math.PI * 2); ctx.stroke();
+          });
+        }
+      } else {
+        // Natural Pokémon Anime / Tekken Charge Tell: elemental gather at mouth/cannons + 3-frame release glint!
+        const cx = t.x * sx, cy = t.y * sy;
+        const chargeR = (10 + 16 * prog) * sc;
+        ctx.globalAlpha = 0.35 + 0.50 * prog;
+        ctx.strokeStyle = t.isSignature ? '#facc15' : (t.color || '#38bdf8');
+        ctx.lineWidth = (t.isSignature ? 3.2 : 2.2) * sc;
+        ctx.beginPath();
+        ctx.arc(cx, cy, chargeR * (1.35 - 0.55 * prog), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = t.isSignature ? '#fef08a' : (t.color || '#38bdf8');
+        ctx.beginPath();
+        ctx.arc(cx, cy, chargeR * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        // Tekken 3-frame crisp white release glint right before launch (final 14%)!
+        if (prog >= 0.86) {
+          const glint = (prog - 0.86) / 0.14;
+          const glR = (18 + 14 * glint) * sc;
+          ctx.globalAlpha = 0.95;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.6 * sc;
+          ctx.beginPath();
+          ctx.moveTo(cx - glR, cy); ctx.lineTo(cx + glR, cy);
+          ctx.moveTo(cx, cy - glR); ctx.lineTo(cx, cy + glR);
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(cx, cy, 6 * sc, 0, Math.PI * 2); ctx.fill();
+        }
+        // Subtle natural ground ripple for ring/whirlpool/fire-spin zones right before eruption
+        if (t.kind === 'ring' && t.rings && prog > 0.45) {
+          const rAlpha = (prog - 0.45) / 0.55;
+          t.rings.forEach(rg => {
+            ctx.globalAlpha = 0.25 + 0.35 * rAlpha;
+            ctx.strokeStyle = t.color || '#38bdf8';
+            ctx.lineWidth = 2.0 * sc;
+            ctx.setLineDash([6 * sc, 5 * sc]);
+            ctx.beginPath(); ctx.arc(rg.x * sx, rg.y * sy, rg.r * sc * (0.4 + 0.6 * rAlpha), 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+          });
+        }
       }
       ctx.restore();
     });
@@ -1573,6 +1615,54 @@ function renderArena() {
       ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
       ctx.fillStyle = pVal / pMax < 0.35 ? '#fb7185' : '#facc15';
       ctx.fillRect(bx, by, bw * (pVal / pMax), bh);
+    }
+
+    // Blastoise Hydro Glide cyan wake ripples when boosted on water!
+    if ((typeof isBlastoiseOnWater === 'function') && isBlastoiseOnWater(f)) {
+      const pulse = 0.55 + 0.45 * Math.sin(now * 0.015);
+      ctx.save();
+      ctx.strokeStyle = `rgba(56, 189, 248, ${0.55 + 0.35 * pulse})`;
+      ctx.lineWidth = 2.4 * Math.min(sx, sy);
+      ctx.beginPath();
+      ctx.ellipse(f.x * sx, (f.y + 6) * sy, (30 + 6 * pulse) * sx, (12 + 3 * pulse) * sy, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Boss Anti-Spam Reflect Barrier Dome!
+    if ((f.reflectBarrierTimer || 0) > 0) {
+      const fhb = getFighterHitbox(f);
+      const bPulse = 0.88 + 0.12 * Math.sin(now * 0.03);
+      ctx.save();
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 2.8 * Math.min(sx, sy);
+      ctx.beginPath();
+      ctx.arc(fhb.x * sx, fhb.y * sy, (fhb.r + 12) * bPulse * Math.min(sx, sy), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Sea of Stars Floating Spell-Break Badge during Boss Signature Channels!
+    if (!isPlayer && f.boss && f.boss.state === 'TELEGRAPH' && f.boss.spellBreakable) {
+      const fhb = getFighterHitbox(f);
+      const sc = Math.min(sx, sy);
+      const bob = Math.sin(now * 0.018) * 3.5 * sc;
+      const bx = fhb.x * sx, by = (fhb.y - fhb.visH * 0.62) * sy + bob;
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2 * sc;
+      ctx.beginPath();
+      ctx.roundRect(bx - 42 * sc, by - 12 * sc, 84 * sc, 20 * sc, 6 * sc);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = `900 ${Math.max(8, Math.round(9 * sc))}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde047';
+      ctx.fillText('⚡ BREAK [K/SPC]', bx, by + 2 * sc);
+      ctx.restore();
     }
 
     if (f.telegraphTimer > 0) {
@@ -1740,20 +1830,23 @@ function renderArena() {
   // 6. Beams, Active Beam Clash, Slashes, Projectiles, Particles
   if (state.beamClash && p && e) {
     const bc = state.beamClash;
-    const clashX = p.x + (e.x - p.x) * bc.progress;
-    const clashY = (p.y - 14) + ((e.y - 14) - (p.y - 14)) * bc.progress;
+    const angPE = Math.atan2(e.y - p.y, e.x - p.x);
+    const pOrig = (typeof getCastOrigin === 'function') ? getCastOrigin(p, angPE, 'ult') : { x: p.x, y: p.y - 14 };
+    const eOrig = (typeof getCastOrigin === 'function') ? getCastOrigin(e, angPE + Math.PI, 'ult') : { x: e.x, y: e.y - 14 };
+    const clashX = pOrig.x + (eOrig.x - pOrig.x) * bc.progress;
+    const clashY = pOrig.y + (eOrig.y - pOrig.y) * bc.progress;
     bc.x = clashX; bc.y = clashY;
     ctx.save();
     ctx.lineCap = 'round';
     // Player beam -> clash point
     ctx.strokeStyle = bc.pColor; ctx.shadowColor = bc.pColor; ctx.shadowBlur = 22;
     ctx.lineWidth = 52 * Math.min(sx, sy);
-    ctx.beginPath(); ctx.moveTo(p.x * sx, (p.y - 14) * sy); ctx.lineTo(clashX * sx, clashY * sy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(pOrig.x * sx, pOrig.y * sy); ctx.lineTo(clashX * sx, clashY * sy); ctx.stroke();
     ctx.strokeStyle = '#ffffff'; ctx.shadowBlur = 0; ctx.lineWidth = 18 * Math.min(sx, sy); ctx.stroke();
     // Enemy beam -> clash point
     ctx.strokeStyle = bc.eColor; ctx.shadowColor = bc.eColor; ctx.shadowBlur = 22;
     ctx.lineWidth = 52 * Math.min(sx, sy);
-    ctx.beginPath(); ctx.moveTo(e.x * sx, (e.y - 14) * sy); ctx.lineTo(clashX * sx, clashY * sy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(eOrig.x * sx, eOrig.y * sy); ctx.lineTo(clashX * sx, clashY * sy); ctx.stroke();
     ctx.strokeStyle = '#ffffff'; ctx.shadowBlur = 0; ctx.lineWidth = 18 * Math.min(sx, sy); ctx.stroke();
     // Pulsing struggle clash orb
     const cr = (34 + Math.sin(now * 0.04) * 8) * Math.min(sx, sy);
@@ -1894,26 +1987,46 @@ function renderArena() {
       ctx.lineCap = 'round';
 
       // 1. Deep Abyssal Navy Outline (#0369a1)
-      if (!isCannon) {
-        // Twin shoulder-cannon jets converging into the pressurized stream!
-        const sep = 11 * sc;
-        [-1, 1].forEach(side => {
-          ctx.strokeStyle = '#0369a1'; ctx.lineWidth = bw * 0.56;
-          ctx.beginPath(); ctx.moveTo(x1 + nx * sep * side, y1 + ny * sep * side); ctx.lineTo(x2, y2); ctx.stroke();
-          ctx.strokeStyle = '#0ea5e9'; ctx.lineWidth = bw * 0.36;
-          ctx.beginPath(); ctx.moveTo(x1 + nx * sep * side, y1 + ny * sep * side); ctx.lineTo(x2, y2); ctx.stroke();
-        });
+      if (bm.expanding) {
+        // Tapered expanding water torrent (narrow pressurized nozzle -> wide crashing torrent!)
+        const sw = (bm.startWidth || 22) * (0.52 + 0.48 * ratio) * sc * 0.5;
+        const ew = bw * 0.5;
+        const drawTaper = (sMul, eMul, fill) => {
+          ctx.fillStyle = fill;
+          ctx.beginPath();
+          ctx.moveTo(x1 + nx * sw * sMul, y1 + ny * sw * sMul);
+          ctx.lineTo(x2 + nx * ew * eMul, y2 + ny * ew * eMul);
+          ctx.lineTo(x2 - nx * ew * eMul, y2 - ny * ew * eMul);
+          ctx.lineTo(x1 - nx * sw * sMul, y1 - ny * sw * sMul);
+          ctx.closePath();
+          ctx.fill();
+        };
+        drawTaper(1.18, 1.18, '#0369a1');
+        drawTaper(0.90, 0.92, '#0ea5e9');
+        drawTaper(0.54, 0.58, '#38bdf8');
+        drawTaper(0.22, 0.26, '#f0f9ff');
+      } else {
+        if (!isCannon) {
+          // Twin shoulder-cannon jets converging into the pressurized stream!
+          const sep = 11 * sc;
+          [-1, 1].forEach(side => {
+            ctx.strokeStyle = '#0369a1'; ctx.lineWidth = bw * 0.56;
+            ctx.beginPath(); ctx.moveTo(x1 + nx * sep * side, y1 + ny * sep * side); ctx.lineTo(x2, y2); ctx.stroke();
+            ctx.strokeStyle = '#0ea5e9'; ctx.lineWidth = bw * 0.36;
+            ctx.beginPath(); ctx.moveTo(x1 + nx * sep * side, y1 + ny * sep * side); ctx.lineTo(x2, y2); ctx.stroke();
+          });
+        }
+        ctx.strokeStyle = '#0369a1'; ctx.lineWidth = bw * (isCannon ? 1.18 : 0.96);
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        // 2. Vibrant Cerulean Body (#0ea5e9 / #38bdf8)
+        ctx.strokeStyle = '#0ea5e9'; ctx.lineWidth = bw * (isCannon ? 0.92 : 0.72);
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = bw * (isCannon ? 0.54 : 0.42);
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        // 3. Pure White Core & Scrolling Foam Chevrons (#f0f9ff)
+        ctx.strokeStyle = '#f0f9ff'; ctx.lineWidth = bw * (isCannon ? 0.24 : 0.16);
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
       }
-      ctx.strokeStyle = '#0369a1'; ctx.lineWidth = bw * (isCannon ? 1.18 : 0.96);
-      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-      // 2. Vibrant Cerulean Body (#0ea5e9 / #38bdf8)
-      ctx.strokeStyle = '#0ea5e9'; ctx.lineWidth = bw * (isCannon ? 0.92 : 0.72);
-      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = bw * (isCannon ? 0.54 : 0.42);
-      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-      // 3. Pure White Core & Scrolling Foam Chevrons (#f0f9ff)
-      ctx.strokeStyle = '#f0f9ff'; ctx.lineWidth = bw * (isCannon ? 0.24 : 0.16);
-      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
 
       const chevCount = isCannon ? 8 : 5;
       ctx.strokeStyle = '#f0f9ff'; ctx.lineWidth = (isCannon ? 3.5 : 2.4) * sc;
@@ -1989,6 +2102,57 @@ function renderArena() {
     }
     ctx.restore();
   });
+
+  // Blastoise Expanding Water Cones (3-Tone Cel-Shaded Surf Wave!)
+  if (state.waterCones && state.waterCones.length > 0) {
+    const sc = Math.min(sx, sy);
+    state.waterCones.forEach(wc => {
+      const alpha = Math.max(0, Math.min(1, wc.life / Math.max(0.01, wc.maxLife)));
+      const a1 = wc.angle - wc.spread;
+      const a2 = wc.angle + wc.spread;
+      const cx = wc.x * sx, cy = wc.y * sy;
+      const outerR = wc.r * sc;
+      const innerR = Math.max(12 * sc, (wc.r - 78) * sc);
+      ctx.save();
+      ctx.globalAlpha = 0.25 + 0.75 * alpha;
+      // 1. Translucent cerulean body fill
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.44)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR, a1, a2);
+      ctx.arc(cx, cy, innerR, a2, a1, true);
+      ctx.closePath();
+      ctx.fill();
+      // 2. Inner bright aqua surge band
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.58)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR * 0.96, a1 + 0.04, a2 - 0.04);
+      ctx.arc(cx, cy, Math.max(innerR, outerR - 36 * sc), a2 - 0.04, a1 + 0.04, true);
+      ctx.closePath();
+      ctx.fill();
+      // 3. Abyssal navy outer outline & frothy white leading wave crest
+      ctx.strokeStyle = '#0369a1';
+      ctx.lineWidth = 5.5 * sc;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR, a1, a2);
+      ctx.stroke();
+      ctx.strokeStyle = '#f0f9ff';
+      ctx.lineWidth = 3.2 * sc;
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR - 3 * sc, a1 + 0.03, a2 - 0.03);
+      ctx.stroke();
+      // 4. Scrolling foam arcs inside the cone
+      ctx.strokeStyle = 'rgba(240, 249, 255, 0.75)';
+      ctx.lineWidth = 2.0 * sc;
+      for (let f = 1; f <= 3; f++) {
+        const fr = innerR + (outerR - innerR) * (f / 4);
+        ctx.beginPath();
+        ctx.arc(cx, cy, fr, a1 + 0.08 * f, a2 - 0.08 * f);
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+  }
 
   const slashVfxMap = {
     leaf_blade: 'leaf_blade',

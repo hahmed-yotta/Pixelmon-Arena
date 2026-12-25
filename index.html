@@ -286,8 +286,17 @@
           <span id="hudClutchBadge" class="hidden px-2.5 py-1 rounded-full bg-rose-500/25 border border-rose-400/80 text-[10px] font-black text-rose-200 animate-pulse shadow-lg">🔥 CLUTCH +20%</span>
         </div>
 
-        <!-- Dynamic Rival Trainer Callout Toast (Phase 7) -->
-        <div id="rivalCalloutBox" class="hidden absolute top-2 right-2 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/90 border border-rose-500/60 shadow-xl pointer-events-none z-20 max-w-xs">
+        <!-- Dynamic Player Trainer Counter-Callout Toast -->
+        <div id="playerCalloutBox" class="hidden absolute top-2 left-2 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/92 border-2 border-cyan-400/80 shadow-xl pointer-events-none z-20 max-w-xs">
+          <img id="playerCalloutImg" src="" alt="Trainer" class="w-9 h-9 pixelated object-contain shrink-0" />
+          <div class="min-w-0">
+            <div id="playerCalloutName" class="text-[10px] font-black uppercase tracking-wider text-cyan-300 truncate">TRAINER</div>
+            <div id="playerCalloutText" class="text-[11px] text-slate-100 font-semibold leading-tight"></div>
+          </div>
+        </div>
+
+        <!-- Dynamic Rival Trainer Callout & Boss Command Toast -->
+        <div id="rivalCalloutBox" class="hidden absolute top-2 right-2 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/92 border-2 border-rose-500/75 shadow-xl pointer-events-none z-20 max-w-xs">
           <img id="rivalCalloutImg" src="" alt="Rival" class="w-9 h-9 pixelated object-contain shrink-0" />
           <div class="min-w-0">
             <div id="rivalCalloutName" class="text-[10px] font-black uppercase tracking-wider text-rose-400 truncate">RIVAL BLUE</div>

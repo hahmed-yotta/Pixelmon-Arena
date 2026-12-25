@@ -12,7 +12,8 @@ const TYPE_COLORS = {
   ROCK:     { bg: '#b45309', text: '#fde68a', hex: '#d97706' },
   STEEL:    { bg: '#64748b', text: '#f1f5f9', hex: '#cbd5e1' },
   FAIRY:    { bg: '#f472b6', text: '#fce7f3', hex: '#f472b6' },
-  BUG:      { bg: '#84cc16', text: '#ecfccb', hex: '#a3e635' }
+  BUG:      { bg: '#84cc16', text: '#ecfccb', hex: '#a3e635' },
+  NORMAL:   { bg: '#94a3b8', text: '#f1f5f9', hex: '#e2e8f0' }
 };
 
 const TYPE_CHART = {
@@ -29,7 +30,8 @@ const TYPE_CHART = {
   ROCK:     { FIRE: 2.0, ICE: 2.0, BUG: 2.0, FIGHTING: 0.5, STEEL: 0.5 },
   STEEL:    { ICE: 2.0, ROCK: 2.0, FAIRY: 2.0, FIRE: 0.5, WATER: 0.5, ELECTRIC: 0.5, STEEL: 0.5 },
   FAIRY:    { DRAGON: 2.0, FIGHTING: 2.0, DARK: 2.0, FIRE: 0.5, STEEL: 0.5 },
-  BUG:      { GRASS: 2.0, PSYCHIC: 2.0, DARK: 2.0, FIRE: 0.5, FIGHTING: 0.5, GHOST: 0.5, STEEL: 0.5, FAIRY: 0.5 }
+  BUG:      { GRASS: 2.0, PSYCHIC: 2.0, DARK: 2.0, FIRE: 0.5, FIGHTING: 0.5, GHOST: 0.5, STEEL: 0.5, FAIRY: 0.5 },
+  NORMAL:   { ROCK: 0.5, STEEL: 0.5, GHOST: 0.5 }
 };
 
 function getTypeMult(atkType, defType) {

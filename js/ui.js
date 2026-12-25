@@ -92,9 +92,75 @@ function triggerRivalCallout(eventKey) {
   els.rivalCalloutImg.src = tr.sprite;
   els.rivalCalloutName.textContent = `${tr.name.toUpperCase()} • ${tr.title.toUpperCase()}`;
   els.rivalCalloutText.textContent = `"${line}"`;
-  els.rivalCalloutBox.classList.remove('hidden');
+  els.rivalCalloutBox.style.borderColor = '';
+  els.rivalCalloutBox.classList.remove('hidden', 'callout-signature', 'callout-pop');
+  void els.rivalCalloutBox.offsetWidth;
+  els.rivalCalloutBox.classList.add('callout-pop');
   clearTimeout(triggerRivalCallout._t);
   triggerRivalCallout._t = setTimeout(() => els.rivalCalloutBox.classList.add('hidden'), 2600);
+}
+
+function triggerBossCommandCallout(boss, moveName, accentColor, isSignature = false, durationMs = 1500, customText = null) {
+  if (!els.rivalCalloutBox || !boss) return;
+  const tid = state.activeRivalTrainerId || 'blue';
+  const tr = (typeof TRAINERS !== 'undefined') ? (TRAINERS.find(t => t.id === tid) || TRAINERS[0]) : null;
+  if (!tr) return;
+  els.rivalCalloutImg.src = tr.sprite;
+  els.rivalCalloutName.textContent = isSignature
+    ? `★ ${tr.name.toUpperCase()} • SIGNATURE COMMAND`
+    : `${tr.name.toUpperCase()} • COMMAND`;
+  els.rivalCalloutText.textContent = '';
+  if (customText) {
+    els.rivalCalloutText.textContent = customText;
+  } else {
+    const prefix = document.createTextNode(`"${boss.name}, use `);
+    const strong = document.createElement('span');
+    strong.textContent = `${moveName}!`;
+    strong.style.color = isSignature ? '#fde047' : (accentColor || '#fb7185');
+    strong.style.fontWeight = '900';
+    const suffix = document.createTextNode('"');
+    els.rivalCalloutText.appendChild(prefix);
+    els.rivalCalloutText.appendChild(strong);
+    els.rivalCalloutText.appendChild(suffix);
+  }
+  els.rivalCalloutBox.style.borderColor = isSignature ? '#facc15' : (accentColor || '#fb7185');
+  els.rivalCalloutBox.classList.remove('hidden', 'callout-pop', 'callout-signature');
+  void els.rivalCalloutBox.offsetWidth;
+  els.rivalCalloutBox.classList.add('callout-pop');
+  if (isSignature) els.rivalCalloutBox.classList.add('callout-signature');
+  // Animate the sideline rival trainer hopping with command emote
+  if (state.sidelineTrainers) {
+    const rSt = state.sidelineTrainers.find(s => !s.isPlayer);
+    if (rSt) { rSt.cheerTimer = Math.max(rSt.cheerTimer || 0, 0.95); rSt.emote = isSignature ? '★' : '!'; }
+  }
+  clearTimeout(triggerRivalCallout._t);
+  triggerRivalCallout._t = setTimeout(() => {
+    els.rivalCalloutBox.classList.add('hidden');
+    els.rivalCalloutBox.classList.remove('callout-signature');
+    els.rivalCalloutBox.style.borderColor = '';
+  }, durationMs);
+}
+
+function triggerPlayerTrainerCallout(line, accentColor = '#38bdf8', durationMs = 1550) {
+  if (!els.playerCalloutBox || !line) return;
+  const tid = state.trainerId || 'ash';
+  const tr = (typeof TRAINERS !== 'undefined') ? (TRAINERS.find(t => t.id === tid) || TRAINERS[0]) : null;
+  if (!tr) return;
+  els.playerCalloutImg.src = tr.sprite;
+  els.playerCalloutName.textContent = `${tr.name.toUpperCase()} • TACTIC`;
+  els.playerCalloutText.textContent = `"${line}"`;
+  els.playerCalloutBox.style.borderColor = accentColor;
+  els.playerCalloutBox.classList.remove('hidden', 'callout-pop');
+  void els.playerCalloutBox.offsetWidth;
+  els.playerCalloutBox.classList.add('callout-pop');
+  if (state.sidelineTrainers) {
+    const pSt = state.sidelineTrainers.find(s => s.isPlayer);
+    if (pSt) { pSt.cheerTimer = Math.max(pSt.cheerTimer || 0, 0.9); pSt.emote = '⚡'; }
+  }
+  clearTimeout(triggerPlayerTrainerCallout._t);
+  triggerPlayerTrainerCallout._t = setTimeout(() => {
+    els.playerCalloutBox.classList.add('hidden');
+  }, durationMs);
 }
 
 function loadQolStorage() {
@@ -865,6 +931,7 @@ function startBattle(keepGauntletSquad = false) {
   state.enemyIdx = 0;
   state.projectiles = [];
   state.bossTelegraphs = [];
+  state.waterCones = [];
   state.slashes = [];
   state.beams = [];
   state.hazards = [];
@@ -948,6 +1015,7 @@ function startBattle(keepGauntletSquad = false) {
     }
   }
   if (els.rivalCalloutBox) els.rivalCalloutBox.classList.add('hidden');
+  if (els.playerCalloutBox) els.playerCalloutBox.classList.add('hidden');
 
   buildArenaTerrain(state.arenaKey);
 
